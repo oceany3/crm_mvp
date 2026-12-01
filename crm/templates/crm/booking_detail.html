@@ -1,0 +1,47 @@
+{% extends 'crm/base.html' %}
+{% block title %}Бронирование{% endblock %}
+{% block clients_nav %}aria-current="page"{% endblock %}
+{% block portal_nav %}aria-current="page"{% endblock %}
+{% block content %}
+{% if user.role == 'admin' %}<a class="back" href="{% url 'client_card' client_id=booking.client_id %}">К карточке клиента</a>
+{% else %}<a class="back" href="{% url 'portal' %}">К моим занятиям</a>{% endif %}
+<div class="page-head booking-record-head">
+    {% if user.role == 'admin' %}
+        <div><p class="record-kind">Бронирование</p><h1>{{ booking.client.full_name }}</h1></div>
+    {% else %}
+        <div><p class="record-kind">Бронирование</p><h1>{{ booking.starts_at|date:'j E Y' }}, {{ booking.starts_at|time:'H:i' }}</h1></div>
+    {% endif %}
+    {% if can_change %}<a class="primary" href="{% url 'transfer_calendar' booking_id=booking.pk %}">Перенести занятие</a>{% endif %}
+</div>
+<div class="booking-record-grid">
+<section class="surface details booking-overview" aria-label="Данные бронирования">
+    {% include 'crm/booking_summary.html' with client_in_heading=True %}
+    {% if can_change %}
+        <div class="actions booking-actions">
+            <a class="secondary" href="{% url 'change_booking' booking_id=booking.pk action='cancel' %}">Отменить занятие</a>
+            {% if user.role == 'admin' %}
+                <a class="secondary" href="{% url 'change_booking' booking_id=booking.pk action='no_show' %}">Отметить неявку</a>
+                <a class="secondary" href="{% url 'change_booking' booking_id=booking.pk action='late' %}">Отметить опоздание</a>
+            {% endif %}
+        </div>
+    {% endif %}
+</section>
+{% if changes %}
+    <section class="surface changes">
+        <div class="section-head"><h2>История изменений</h2></div>
+        <ol>
+        {% for change in changes %}
+            <li>
+                <strong>{{ change.get_action_display }}</strong> <span class="muted">· {{ change.created_at|date:'j E Y H:i' }}</span>
+                {% if change.initiator %}<p>Инициатор · {{ change.get_initiator_display }}</p>{% endif %}
+                {% if change.late_cancellation %}<p>Поздняя отмена</p>{% endif %}
+                {% if change.reason %}<p>{{ change.reason }}</p>{% endif %}
+                {% if change.comment %}<p class="change-comment">{{ change.comment }}</p>{% endif %}
+                {% if change.replacement_id %}<p><a href="{% url 'booking_detail' booking_id=change.replacement_id %}">Открыть новое бронирование</a></p>{% endif %}
+            </li>
+        {% endfor %}
+        </ol>
+    </section>
+{% endif %}
+</div>
+{% endblock %}

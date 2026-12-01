@@ -1,0 +1,22 @@
+{% extends 'crm/base.html' %}
+{% block title %}{% if review_queue %}Запросы инструкторов{% else %}Мои запросы{% endif %}{% endblock %}
+{% block admin_requests_nav %}{% if review_queue %}aria-current="page"{% endif %}{% endblock %}
+{% block trainer_requests_nav %}{% if not review_queue %}aria-current="page"{% endif %}{% endblock %}
+{% block content %}
+<a class="back" href="{% if review_queue %}{% url 'schedule' %}{% else %}{% url 'my_schedule' %}{% endif %}">К расписанию</a>
+<div class="page-head">
+    <h1>{% if review_queue %}Запросы инструкторов{% else %}Мои запросы{% endif %}</h1>
+</div>
+{% for item in instructor_requests %}
+    <article class="surface narrow details">
+        {% include 'crm/instructor_request_facts.html' %}
+        {% if review_queue %}
+            <div class="actions booking-actions">
+                <a class="secondary" href="{% url 'admin_review_instructor_request' request_id=item.pk %}">Открыть запрос</a>
+            </div>
+        {% endif %}
+    </article>
+{% empty %}
+    <section class="surface narrow"><p class="empty">Запросов пока нет.</p></section>
+{% endfor %}
+{% endblock %}

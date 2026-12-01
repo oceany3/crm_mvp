@@ -1,0 +1,26 @@
+{% extends 'crm/base.html' %}
+{% load identity %}
+{% block title %}Пользователи{% endblock %}
+{% block users_nav %}aria-current="page"{% endblock %}
+{% block content %}
+<div class="page-head">
+    <h1>Пользователи</h1>
+    <a class="primary" href="{% url 'new_user' %}">Создать учётную запись</a>
+</div>
+<section class="surface table-scroll">
+    <table class="responsive-table" role="table">
+        <thead><tr><th scope="col">ФИО</th><th scope="col">Телефон</th><th scope="col">Роль</th><th scope="col">Вход</th><th scope="col">Действие</th></tr></thead>
+        <tbody>
+            {% for account in accounts %}
+                <tr>
+                    <td data-label="ФИО"><strong>{{ account.full_name }}</strong></td>
+                    <td data-label="Телефон" class="numeric">{{ account.phone|phone_display }}</td>
+                    <td data-label="Роль">{{ account.get_role_display }}</td>
+                    <td data-label="Вход"><span class="status {% if account.is_active %}available{% else %}unavailable{% endif %}">{% if account.is_active %}Разрешён{% else %}Отключён{% endif %}</span></td>
+                    <td{% if account.role != 'admin' %} data-label="Действие"{% else %} class="empty-action"{% endif %}>{% if account.role != 'admin' %}<a class="secondary compact" href="{% url 'edit_user_access' account_id=account.pk %}">Изменить доступ</a>{% endif %}</td>
+                </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</section>
+{% endblock %}

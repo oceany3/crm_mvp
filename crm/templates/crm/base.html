@@ -1,0 +1,59 @@
+{% load static %}
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}{% endblock %} · CRM тюбинг-парка «Елагино»</title>
+    <link rel="stylesheet" href="{% static 'crm/app.css' %}">
+    <link rel="stylesheet" href="{% static 'crm/workspace.css' %}">
+    <link rel="stylesheet" href="{% static 'crm/records.css' %}">
+    <link rel="stylesheet" href="{% static 'crm/states.css' %}">
+    <script src="{% static 'crm/phone.js' %}" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#workspace">К содержимому</a>
+<header class="topbar">
+    <div class="topbar-inner">
+        <a class="brand" href="{% if user.role == 'instructor' %}{% url 'my_schedule' %}{% elif user.role == 'client' %}{% url 'portal' %}{% else %}{% url 'clients' %}{% endif %}" aria-label="CRM тюбинг-парка «Елагино»">
+            <span class="brand-mark">{% include 'crm/icon.html' with name='tube' only %}</span>
+            <span class="brand-text"><strong>Елагино</strong><small>CRM тюбинг-парка</small></span>
+        </a>
+        {% if user.role == 'admin' %}
+            <nav aria-label="Основная навигация">
+                <a href="{% url 'clients' %}" {% block clients_nav %}{% endblock %}>Клиенты</a>
+                <a href="{% url 'schedule' %}" {% block schedule_nav %}{% endblock %}>Расписание</a>
+                <a href="{% url 'users' %}" {% block users_nav %}{% endblock %}>Пользователи</a>
+                <a href="{% url 'admin_instructor_requests' %}" {% block admin_requests_nav %}{% endblock %}>Запросы инструкторов</a>
+            </nav>
+        {% elif user.role == 'instructor' %}
+            <nav aria-label="Основная навигация">
+                <a href="{% url 'my_schedule' %}" {% block trainer_schedule_nav %}{% endblock %}>Моё расписание</a>
+                <a href="{% url 'instructor_requests' %}" {% block trainer_requests_nav %}{% endblock %}>Мои запросы</a>
+            </nav>
+        {% elif user.role == 'client' %}
+            <nav aria-label="Основная навигация">
+                <a href="{% url 'portal' %}" {% block portal_nav %}{% endblock %}>Мои занятия</a>
+                <a href="{% url 'portal_calendar' %}" {% block portal_calendar_nav %}{% endblock %}>Записаться</a>
+                <a href="{% url 'client_profile' %}" {% block profile_nav %}{% endblock %}>Мой профиль</a>
+            </nav>
+        {% endif %}
+        {% if user.is_authenticated %}
+            <div class="account">
+                {% if user.role != 'client' %}
+                <span class="account-avatar" aria-hidden="true">{{ user.full_name|first|upper }}</span>
+                <div class="account-label"><strong>{{ user.full_name }}</strong><small>{{ user.get_role_display }}</small></div>
+                {% endif %}
+                <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="quiet" type="submit">Выйти</button></form>
+            </div>
+        {% endif %}
+    </div>
+</header>
+<main id="workspace" tabindex="-1" class="workspace {% block layout %}{% endblock %}">
+    {% for message in messages %}
+        <div class="notice {{ message.tags }}" role="{% if message.tags == 'error' %}alert{% else %}status{% endif %}">{{ message }}</div>
+    {% endfor %}
+    {% block content %}{% endblock %}
+</main>
+</body>
+</html>

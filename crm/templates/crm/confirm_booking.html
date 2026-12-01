@@ -1,0 +1,20 @@
+{% extends 'crm/base.html' %}
+{% block title %}Подтверждение записи{% endblock %}
+{% block schedule_nav %}aria-current="page"{% endblock %}
+{% block content %}
+<a class="back" href="{% url 'booking_schedule' client_id=client.pk %}">К выбору слота</a>
+<div class="page-head"><h1>Подтверждение записи</h1></div>
+<section class="surface narrow details booking-overview" aria-label="Данные записи">
+    <dl class="booking-facts">
+        <div class="booking-customer"><dt>Клиент</dt><dd>{{ client.full_name }}</dd></div>
+        <div class="booking-when"><dt>Дата и время</dt><dd>{{ slot.starts_at|date:'j E Y' }}, {{ slot.starts_at|time:'H:i' }}–{{ slot.ends_at|time:'H:i' }}</dd></div>
+        <div><dt>Инструктор</dt><dd>{{ slot.instructor }}</dd></div>
+        <div><dt>Услуга</dt><dd>{{ slot.service }}</dd></div>
+    </dl>
+    <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="slot_version" value="{{ slot_version }}">
+        <button class="primary" type="submit">Подтвердить запись</button>
+    </form>
+</section>
+{% endblock %}

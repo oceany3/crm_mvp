@@ -1,0 +1,15 @@
+{% extends 'crm/base.html' %}
+{% block title %}{% if editing %}Изменить слот{% else %}Новый слот{% endif %}{% endblock %}
+{% block schedule_nav %}aria-current="page"{% endblock %}
+{% block content %}
+<a class="back" href="{% url 'schedule' %}">К расписанию</a>
+<div class="page-head"><h1>{% if editing %}Изменить слот{% else %}Новый слот{% endif %}</h1></div>
+<section class="surface narrow">
+    <form class="form-stack" method="post" novalidate>
+        {% csrf_token %}
+        {{ form.non_field_errors }}
+        {% include 'crm/fields.html' %}
+        <div><button class="primary" type="submit">Сохранить слот</button></div>
+    </form>
+</section>
+{% endblock %}

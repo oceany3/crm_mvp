@@ -1,0 +1,79 @@
+{% extends 'crm/base.html' %}
+{% load identity %}
+{% block title %}{{ client.full_name }}{% endblock %}
+{% block clients_nav %}aria-current="page"{% endblock %}
+{% block content %}
+<nav class="record-crumbs" aria-label="Положение в CRM">
+    <a class="back" href="{% url 'clients' %}">К списку клиентов</a>
+    <span aria-current="page">Карточка клиента</span>
+</nav>
+<div class="record-desk">
+    <div class="record-pass">
+        <section class="record-profile" aria-labelledby="client-name">
+            {% include 'crm/profile_art.html' %}
+            <div class="record-profile-info">
+                <h1 id="client-name">{{ client.full_name }}</h1>
+                <p class="record-phone numeric">{{ client.phone|phone_display }}</p>
+                <a class="primary record-book" href="{% url 'booking_schedule' client_id=client.pk %}">
+                    {% include 'crm/icon.html' with name='calendar' only %}
+                    Записать на занятие
+                </a>
+            </div>
+        </section>
+        <section class="surface record-card-history" aria-labelledby="card-history-title">
+            <div class="section-head"><h2 id="card-history-title">История карточки</h2></div>
+            <ol class="card-history-list">
+                {% for change in card_changes %}
+                    <li class="card-history-entry">
+                        <div class="card-history-meta">
+                            <strong>{{ change.actor.full_name }}</strong>
+                            <time class="muted" datetime="{{ change.created_at|date:'c' }}">{{ change.created_at|date:'d.m.Y, H:i' }}</time>
+                        </div>
+                        <dl class="card-history-fields">
+                            {% for field, before, after in change.field_changes %}
+                                <div class="card-history-field">
+                                    <dt>{{ field }}</dt>
+                                    <dd>
+                                        <div class="card-history-value"><span class="muted">Было</span><span>{{ before|default:'—' }}</span></div>
+                                        <div class="card-history-value"><span class="muted">Стало</span><span>{{ after|default:'—' }}</span></div>
+                                    </dd>
+                                </div>
+                            {% endfor %}
+                        </dl>
+                    </li>
+                {% endfor %}
+                <li class="card-history-entry">
+                    <div class="card-history-meta">
+                        <strong>Карточка создана</strong>
+                        <time class="muted" datetime="{{ client.created_at|date:'c' }}">{{ client.created_at|date:'d.m.Y, H:i' }}</time>
+                    </div>
+                </li>
+            </ol>
+        </section>
+    </div>
+    <div class="record-ledger">
+        <section class="surface record-bookings" aria-labelledby="bookings-title">
+            <div class="section-head record-section-head">
+                <h2 id="bookings-title">История бронирований</h2>
+                <span class="record-count" aria-label="Количество бронирований">{{ bookings|length }}</span>
+            </div>
+            {% include 'crm/booking_table.html' %}
+        </section>
+        <section class="surface record-notes" aria-labelledby="client-notes-title">
+            <div class="record-section-head">
+                <h2 id="client-notes-title">Сведения о клиенте</h2>
+                <a class="record-edit" href="{% url 'edit_client_notes' client_id=client.pk %}">Изменить заметки</a>
+            </div>
+            {% if client.source or client.equipment_note or client.comment %}
+                <dl class="record-note-fields">
+                    {% if client.source %}<div><dt>Источник</dt><dd>{{ client.source }}</dd></div>{% endif %}
+                    {% if client.equipment_note %}<div><dt>Заметка о снаряжении</dt><dd>{{ client.equipment_note }}</dd></div>{% endif %}
+                    {% if client.comment %}<div><dt>Комментарий</dt><dd>{{ client.comment }}</dd></div>{% endif %}
+                </dl>
+            {% else %}
+                <p class="muted">Источник и заметки пока не указаны.</p>
+            {% endif %}
+        </section>
+    </div>
+</div>
+{% endblock %}

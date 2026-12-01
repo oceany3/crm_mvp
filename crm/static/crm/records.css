@@ -1,0 +1,175 @@
+/* Searchable client directory */
+.directory-filters { gap: .7rem; }
+.directory-total {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    margin-inline-start: auto;
+    align-self: center;
+    font-size: 1rem;
+    color: var(--muted);
+}
+.directory-total strong, .record-count {
+    min-width: 1.8rem;
+    padding: .12rem .4rem;
+    border-radius: .55rem;
+    color: #194e87;
+    background: #e5f1ff;
+    text-align: center;
+    font-size: .9375rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+.directory-name {
+    display: inline-flex;
+    min-width: 0;
+    align-items: center;
+    gap: .7rem;
+    text-decoration: none;
+}
+.directory-name span:last-child { text-decoration: underline; text-underline-offset: .18em; }
+.directory-initial {
+    display: grid;
+    place-items: center;
+    width: 2.3rem;
+    height: 2.3rem;
+    flex: none;
+    border-radius: 50%;
+    background: #e5f2ff;
+    color: #24589c;
+}
+@media (min-width: 42rem) {
+    .directory-table { table-layout: fixed; }
+    .directory-table th:first-child { width: 36%; }
+    .directory-table th:nth-child(2) { width: 22%; }
+    .directory-table th:nth-child(3) { width: 24%; }
+}
+
+/* Staff client record */
+.record-crumbs {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: .36rem .55rem;
+    margin-bottom: .75rem;
+    font-size: .9375rem;
+}
+.record-crumbs .back { margin: 0; }
+.record-crumbs span { font-weight: 650; }
+.record-crumbs span::before { content: "/"; color: var(--muted); margin-inline-end: .55rem; }
+.record-desk {
+    display: grid;
+    grid-template-columns: minmax(16rem, .81fr) minmax(0, 2fr);
+    gap: clamp(.9rem, 1.65vw, 1.6rem);
+    align-items: start;
+}
+.record-pass, .record-ledger { display: grid; gap: 1rem; min-width: 0; align-items: start; }
+.record-profile {
+    min-width: 0;
+    overflow: hidden;
+    border-radius: var(--radius);
+    background: #0948bd;
+    color: #fff;
+}
+.record-profile-info { padding: 1.25rem clamp(1rem, 1.8vw, 1.9rem) 1.45rem; }
+.record-profile h1 { font-size: clamp(1.56rem, 2.15vw, 2rem); line-height: 1.09; }
+.record-phone { margin-top: .82rem; color: #e5f4ff; font-size: 1rem; overflow-wrap: anywhere; }
+.record-profile .record-book {
+    gap: .55rem;
+    margin-top: .95rem;
+    background: #86e1ff;
+    color: #062c62;
+    border-color: transparent;
+}
+.record-profile .record-book:hover { background: #b5efff; }
+.record-profile .record-book:focus-visible { outline-color: white; }
+.record-book .icon { width: 1.08rem; height: 1.08rem; }
+.record-card-history .card-history-field dd { grid-template-columns: minmax(0,1fr); }
+.record-card-history h2 { font-size: 1.18rem; }
+.record-card-history .card-history-meta { font-size: .9375rem; }
+.record-bookings { overflow: hidden; }
+.record-section-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: .4rem .85rem;
+}
+.record-section-head h2 { font-size: clamp(1.18rem, 1.75vw, 1.45rem); }
+.record-notes { container-type: inline-size; padding: .85rem 1.25rem 1.1rem; }
+.record-edit {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.5rem;
+    color: var(--action);
+    font-size: .9375rem;
+    font-weight: 650;
+}
+.record-note-fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+    gap: 1rem;
+    margin: .3rem 0 0;
+    padding-top: .78rem;
+    border-top: 1px solid var(--border);
+}
+.record-note-fields dt { margin-bottom: .2rem; color: var(--muted); font-size: .9375rem; }
+.record-note-fields dd { margin: 0; font-size: 1rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+@container (min-width: 42rem) {
+    .record-note-fields > div + div { border-left: 1px solid var(--border); padding-left: 1rem; }
+}
+@media (max-width: 55rem) {
+    .record-desk { grid-template-columns: minmax(0, 1fr); }
+    .record-pass { display: contents; }
+    .record-profile { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); }
+    .record-card-history { grid-row: 3; }
+}
+@media (max-width: 40rem) {
+    .record-profile { display: block; }
+    .record-profile-info { padding: 1rem; }
+    .record-notes { padding-inline: .85rem; }
+    .directory-total { margin-inline-start: 0; }
+    .directory-initial { display: none; }
+}
+
+/* The same booking link and status appear in the admin record and the client portal. */
+.lesson-table { font-variant-numeric: tabular-nums; }
+.lesson-table .lesson-date-link {
+    display: inline-flex;
+    align-items: center;
+    gap: .62rem;
+    min-height: 2.6rem;
+    max-width: 100%;
+    color: var(--action);
+    text-decoration: none;
+}
+.lesson-date-box {
+    display: grid;
+    flex: none;
+    align-content: center;
+    width: 2.7rem;
+    padding: .24rem .12rem;
+    border: 1px solid #c6def4;
+    border-radius: .44rem;
+    background: #edf6ff;
+    text-align: center;
+    color: #235797;
+    line-height: 1.07;
+}
+.lesson-date-box b { font-size: 1.15rem; }
+.lesson-date-box small { margin-top: .1rem; font-size: .77rem; text-transform: uppercase; }
+.lesson-hours { display: block; font-size: 1rem; text-decoration: underline; text-underline-offset: .15em; }
+.lesson-year { display: block; font-size: .875rem; color: var(--muted); font-weight: 400; }
+.lesson-table .status { white-space: nowrap; overflow-wrap: normal; }
+
+/* Booking detail */
+.booking-record-head { max-width: 84rem; }
+.booking-record-head > div { flex: 1 1 25rem; }
+.record-kind { margin-bottom: .24rem; color: var(--muted); font-size: 1rem; font-weight: 650; }
+.booking-record-grid { display: grid; align-items: start; gap: 1rem; max-width: 84rem; }
+.booking-record-grid .details { margin: 0; max-width: 47rem; }
+.booking-record-grid .booking-actions { padding-top: 1rem; border-top: 1px solid var(--border); }
+@media (min-width: 65rem) {
+    .booking-record-grid:has(.changes) { grid-template-columns: minmax(0, 1.17fr) minmax(0, .83fr); }
+    .booking-record-grid .changes { margin: 0; }
+}
