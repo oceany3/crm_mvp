@@ -1,0 +1,16 @@
+{% extends 'crm/base.html' %}
+{% load identity %}
+{% block title %}Мой профиль{% endblock %}
+{% block profile_nav %}aria-current="page"{% endblock %}
+{% block layout %}profile-layout{% endblock %}
+{% block content %}
+<div class="page-head"><h1>Мой профиль</h1></div>
+<section class="record-profile client-profile-panel" aria-labelledby="profile-name">
+    {% include 'crm/profile_art.html' %}
+    <div class="record-profile-info">
+        <h2 id="profile-name">{{ client.full_name }}</h2>
+        <p class="profile-phone numeric">Телефон · {{ client.phone|phone_display }}</p>
+        <a class="primary profile-return" href="{% url 'portal' %}">Перейти к моим занятиям</a>
+    </div>
+</section>
+{% endblock %}

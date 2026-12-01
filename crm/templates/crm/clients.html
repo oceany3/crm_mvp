@@ -1,0 +1,43 @@
+{% extends 'crm/base.html' %}
+{% load identity %}
+{% block title %}Клиенты{% endblock %}
+{% block clients_nav %}aria-current="page"{% endblock %}
+{% block content %}
+<div class="page-head">
+    <h1>Клиенты</h1>
+    <a class="primary" href="{% url 'new_client' %}{% if query %}?q={{ query|urlencode }}{% endif %}">Создать карточку</a>
+</div>
+<section class="surface directory" aria-label="Список клиентов">
+    <form class="filters directory-filters" method="get" role="search">
+        <div class="field query">
+            <label for="client-search">Имя или телефон</label>
+            <input type="search" name="q" id="client-search" placeholder="Фамилия или номер телефона" value="{{ query }}" maxlength="150">
+        </div>
+        <button class="secondary" type="submit">Найти</button>
+        {% if query %}<a class="quiet" href="{% url 'clients' %}">Сбросить</a>{% endif %}
+        <p class="directory-total">{% if query %}Найдено{% else %}Всего клиентов{% endif %} <strong>{{ clients|length }}</strong></p>
+    </form>
+    {% if clients %}
+        <div class="table-scroll"><table class="responsive-table directory-table" role="table">
+            <thead><tr><th scope="col">ФИО</th><th scope="col">Телефон</th><th scope="col">Источник</th><th scope="col">Карточка создана</th></tr></thead>
+            <tbody>
+                {% for client in clients %}
+                    <tr>
+                        <td data-label="ФИО">
+                            <a class="directory-name" href="{% url 'client_card' client_id=client.pk %}">
+                                <span class="directory-initial" aria-hidden="true">{{ client.full_name|first|upper }}</span>
+                                <span>{{ client.full_name }}</span>
+                            </a>
+                        </td>
+                        <td data-label="Телефон" class="numeric">{{ client.phone|phone_display }}</td>
+                        <td data-label="Источник">{{ client.source|default:'—' }}</td>
+                        <td data-label="Карточка создана"><time datetime="{{ client.created_at|date:'c' }}">{{ client.created_at|date:'d.m.Y' }}</time></td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table></div>
+    {% else %}
+        <p class="empty">{% if query %}Клиенты по этому запросу не найдены.{% else %}Клиентских карточек пока нет.{% endif %}</p>
+    {% endif %}
+</section>
+{% endblock %}

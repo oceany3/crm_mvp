@@ -1,0 +1,30 @@
+{% extends 'crm/base.html' %}
+{% block title %}Мои занятия{% endblock %}
+{% block portal_nav %}aria-current="page"{% endblock %}
+{% block content %}
+<section class="mountain-banner" aria-labelledby="lessons-title">
+    <div class="mountain-copy">
+        <h1 id="lessons-title">Мои занятия</h1>
+        {% if next_lesson %}
+            <p class="portal-upcoming">Ближайшее занятие · <a href="{% url 'booking_detail' booking_id=next_lesson.pk %}">{{ next_lesson.starts_at|date:'j E Y' }}, {{ next_lesson.starts_at|time:'H:i' }}</a> · {{ next_lesson.slot_snapshot.instructor }}</p>
+        {% else %}
+            <p class="portal-upcoming">Предстоящих подтверждённых занятий пока нет.</p>
+        {% endif %}
+        <a class="primary" href="{% url 'portal_calendar' %}">Записаться на занятие</a>
+    </div>
+</section>
+{% if holds %}
+    <section class="surface details">
+        <h2>Ожидают подтверждения</h2>
+        <ul class="reserve-list">
+        {% for booking in holds %}
+            <li><a href="{% url 'confirm_hold' booking_id=booking.pk %}">{{ booking.starts_at|date:'j E Y' }}, {{ booking.starts_at|time:'H:i' }}</a> · {{ booking.slot_snapshot.instructor }} · резерв до {{ booking.expires_at|time:'H:i:s' }}</li>
+        {% endfor %}
+        </ul>
+    </section>
+{% endif %}
+<section class="surface" aria-labelledby="bookings-title">
+    <div class="section-head"><h2 id="bookings-title">История бронирований</h2></div>
+    {% include 'crm/booking_table.html' %}
+</section>
+{% endblock %}

@@ -1,0 +1,10 @@
+.venv/
+.local/
+__pycache__/
+*.py[cod]
+*.sqlite3
+*.sqlite3-*
+/docs/design-review/
+/docs/mvp-coverage.md
+/docs/crm-mvp-prompt.md
+/crm/static/crm/park-trails.svg

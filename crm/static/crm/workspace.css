@@ -1,0 +1,56 @@
+.schedule-workspace { container: schedule / inline-size; }
+.schedule-workspace .month-view { container: month-panel / inline-size; }
+.schedule-workspace .day-view { container: day-panel / inline-size; }
+.schedule-workspace .month-toolbar { gap: .45rem; }
+.schedule-workspace .month-grid { margin-top: .65rem; }
+.schedule-workspace .month-navigation { align-items: center; gap: .3rem; margin: 0; }
+.calendar-arrow { width: 2.5rem; padding-inline: 0; }
+.calendar-arrow::before {
+    content: ""; width: .55rem; height: .55rem;
+    border: solid currentColor; border-width: 0 .13rem .13rem 0;
+}
+.calendar-arrow.previous::before { transform: translateX(.08rem) rotate(135deg); }
+.calendar-arrow.next::before { transform: translateX(-.08rem) rotate(-45deg); }
+.schedule-workspace .calendar-filters {
+    margin: .9rem 0 .2rem; border-top: 1px solid var(--border); padding-top: .9rem;
+}
+.schedule-workspace .day-heading {
+    min-height: 2.5rem; margin: 0 0 .6rem; padding-left: .8rem; border-left: .24rem solid var(--action);
+}
+.day-heading h2, .slot-heading h3 { font-variant-numeric: tabular-nums; }
+.schedule-workspace .slot-heading h3 { font-size: 1.18rem; font-weight: 730; white-space: nowrap; }
+.schedule-workspace .slot-card { padding: .83rem 1rem; }
+
+@container schedule (min-width: 58rem) {
+    .schedule-workspace .calendar-layout { grid-template-columns: minmax(22rem, .82fr) minmax(0, 1.18fr); }
+}
+@container schedule (max-width: 57.99rem) {
+    .schedule-workspace .calendar-layout { grid-template-columns: minmax(0, 1fr); }
+    .schedule-workspace .back-to-calendar { display: inline-block; }
+}
+
+@container day-panel (min-width: 36rem) {
+    .slot-list { grid-template-columns: minmax(7rem, .9fr) minmax(0, 1.6fr) minmax(0, auto); }
+    .slot-list > * { grid-column: 1 / -1; }
+    .slot-card {
+        grid-template-columns: subgrid;
+        grid-template-areas: "time name action" "state service action";
+        align-items: center;
+        row-gap: .22rem;
+    }
+    .slot-heading { display: contents; }
+    .slot-heading h3 { grid-area: time; }
+    .slot-heading .status { grid-area: state; justify-self: start; }
+    .slot-instructor { grid-area: name; }
+    .slot-service { grid-area: service; }
+    .slot-actions:has(a, button) { grid-area: action; }
+}
+
+@container month-panel (max-width: 31rem) {
+    .schedule-workspace .calendar-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .schedule-workspace .calendar-filters button { justify-self: start; }
+    .schedule-workspace .calendar-filters .field:only-of-type { grid-column: auto; }
+}
+@container month-panel (max-width: 23rem) {
+    .schedule-workspace .calendar-filters { grid-template-columns: minmax(0, 1fr); }
+}

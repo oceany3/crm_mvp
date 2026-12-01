@@ -1,0 +1,133 @@
+{% extends 'crm/base.html' %}
+{% block title %}Расписание{% endblock %}
+{% block schedule_nav %}aria-current="page"{% endblock %}
+{% block trainer_schedule_nav %}aria-current="page"{% endblock %}
+{% block portal_nav %}{% if transfer %}aria-current="page"{% endif %}{% endblock %}
+{% block portal_calendar_nav %}{% if not transfer %}aria-current="page"{% endif %}{% endblock %}
+{% block content %}
+{% if transfer %}<a class="back" href="{% url 'booking_detail' booking_id=transfer.pk %}">К бронированию</a>
+{% elif client and not portal_calendar %}<a class="back" href="{% url 'client_card' client_id=client.pk %}">К карточке клиента</a>{% endif %}
+<div class="page-head{% if portal_calendar %} mountain-banner{% endif %}">
+    <div{% if portal_calendar %} class="mountain-copy"{% endif %}>
+        <h1>{% if transfer %}Выберите новое время{% elif portal_calendar %}Запись на занятие{% elif client %}Выберите слот{% elif own_schedule %}Моё расписание{% else %}Расписание инструкторов{% endif %}</h1>
+        {% if portal_calendar %}<p>Выберите день в календаре и свободное время у инструктора.</p>{% endif %}
+        {% if client and not portal_calendar %}<p class="muted">Клиент · {{ client.full_name }}</p>{% endif %}
+        {% if own_schedule %}<p class="muted">{{ user.instructor_profile.full_name }}</p>{% endif %}
+        {% if transfer %}<p class="muted">Если подходящего времени нет, <a href="{% url 'change_booking' booking_id=transfer.pk action='cancel' %}">можно отменить занятие</a>.</p>{% endif %}
+    </div>
+    {% if manage_slots %}
+        <a class="primary" href="{% url 'new_slot' %}?day={{ calendar_day|date:'Y-m-d' }}{% if selected_instructor %}&amp;instructor={{ selected_instructor.pk }}{% endif %}">Создать слот</a>
+    {% endif %}
+</div>
+
+<div class="schedule-workspace">
+<div class="calendar-layout">
+    <section class="surface month-view" id="calendar" aria-labelledby="month-title">
+        <div class="month-toolbar">
+            <h2 id="month-title">{{ calendar_month|date:'F Y'|capfirst }}</h2>
+            <nav class="month-navigation" aria-label="Выбор месяца">
+                {% if previous_month_url %}<a class="secondary compact calendar-arrow previous" href="{{ previous_month_url }}" aria-label="Предыдущий месяц" title="Предыдущий месяц"></a>{% endif %}
+                <a class="quiet" href="{{ today_url }}">Сегодня</a>
+                {% if next_month_url %}<a class="secondary compact calendar-arrow next" href="{{ next_month_url }}" aria-label="Следующий месяц" title="Следующий месяц"></a>{% endif %}
+            </nav>
+        </div>
+        <table class="month-grid" aria-labelledby="month-title">
+            <thead><tr>
+                <th scope="col" abbr="Понедельник">Пн</th>
+                <th scope="col" abbr="Вторник">Вт</th>
+                <th scope="col" abbr="Среда">Ср</th>
+                <th scope="col" abbr="Четверг">Чт</th>
+                <th scope="col" abbr="Пятница">Пт</th>
+                <th scope="col" abbr="Суббота">Сб</th>
+                <th scope="col" abbr="Воскресенье">Вс</th>
+            </tr></thead>
+            <tbody>
+                {% for week in calendar_weeks %}
+                    <tr>
+                    {% for cell in week %}
+                        <td>{% if cell %}
+                            <a href="{{ cell.url }}" class="calendar-cell{% if cell.total %} has-slots{% endif %}{% if cell.free %} has-free{% endif %}{% if cell.date == calendar_day %} is-selected{% endif %}{% if cell.date == calendar_today %} is-today{% endif %}"
+                               {% if cell.date == calendar_day %}aria-current="date"{% endif %}
+                               aria-label="{{ cell.date|date:'j E Y' }}{% if cell.total %}, свободных мест {{ cell.free }}{% else %}, без слотов{% endif %}">
+                                <span class="calendar-number">{{ cell.date.day }}</span>
+                                {% if cell.total %}<span class="calendar-count" aria-hidden="true">{{ cell.free }}<span class="calendar-count-label"> св.</span></span>{% endif %}
+                            </a>
+                        {% endif %}</td>
+                    {% endfor %}
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        <div class="calendar-legend">
+            <span><i class="legend-dot legend-free" aria-hidden="true"></i>Есть свободные слоты</span>
+            <span><i class="legend-dot legend-unavailable" aria-hidden="true"></i>Нет свободных слотов</span>
+            <span><i class="legend-dot legend-empty" aria-hidden="true"></i>Без слотов</span>
+        </div>
+        <form method="get" class="calendar-filters" aria-label="Фильтры расписания">
+            <input type="hidden" name="month" value="{{ calendar_month|date:'Y-m' }}">
+            {% include 'crm/fields.html' with form=filters %}
+            <button class="secondary compact" type="submit">Показать слоты</button>
+        </form>
+    </section>
+
+    <section class="day-view" id="day-schedule" aria-labelledby="day-title">
+        <div class="day-heading">
+            <h2 id="day-title">{{ calendar_day|date:'l, j E Y'|capfirst }}</h2>
+            <a class="back-to-calendar" href="#calendar">К календарю</a>
+        </div>
+        <div class="slot-list">
+            {% for slot in slots %}
+                {% with availability=slot.availability allocation=slot.allocation %}
+                    <article class="surface slot-card slot-{{ availability }}">
+                        <div class="slot-heading">
+                            <h3 class="numeric">{{ slot.starts_at|time:'H:i' }}–{{ slot.ends_at|time:'H:i' }}</h3>
+                            <span class="status is-{{ availability }}">{{ availability.label }}</span>
+                        </div>
+                        <p class="slot-instructor">{{ slot.instructor.full_name }}</p>
+                        <p class="muted slot-service">{{ slot.service }}</p>
+                        {% if own_schedule and availability == 'booked' %}
+                            <div class="slot-customer">
+                                <strong>{{ allocation.client.full_name }}</strong>
+                                {% if allocation.client.equipment_note %}<p class="schedule-note muted">{{ allocation.client.equipment_note }}</p>{% endif %}
+                            </div>
+                        {% endif %}
+                        {% if client or manage_slots or own_schedule %}
+                            <div class="slot-actions">
+                                {% if client %}
+                                    {% if availability == 'available' %}
+                                        {% if transfer %}
+                                            <a class="secondary compact" href="{% url 'confirm_transfer' booking_id=transfer.pk slot_id=slot.pk %}">Выбрать</a>
+                                        {% elif portal_calendar %}
+                                            <form method="post" action="{% url 'reserve' slot_id=slot.pk %}">
+                                                {% csrf_token %}
+                                                <input type="hidden" name="slot_version" value="{{ slot.version }}">
+                                                <button class="primary compact" type="submit" aria-label="Выбрать {{ slot.starts_at|time:'H:i' }}, {{ slot.instructor }}">Выбрать</button>
+                                            </form>
+                                        {% else %}
+                                            <a class="primary compact" href="{% url 'confirm_booking' client_id=client.pk slot_id=slot.pk %}" aria-label="Выбрать {{ slot.starts_at|time:'H:i' }}, {{ slot.instructor }}">Выбрать</a>
+                                        {% endif %}
+                                    {% elif portal_calendar and not transfer and availability == 'held' and allocation.client_id == client.pk %}
+                                        <a class="primary compact" href="{% url 'confirm_hold' booking_id=allocation.pk %}">Подтвердить</a>
+                                    {% endif %}
+                                {% elif manage_slots %}
+                                    {% if availability == 'booked' %}
+                                        <a class="secondary compact" href="{% url 'booking_detail' booking_id=allocation.pk %}">Открыть бронь</a>
+                                    {% elif availability != 'held' %}
+                                        <a class="secondary compact" href="{% url 'edit_slot' slot_id=slot.pk %}" aria-label="Изменить слот на {{ slot.starts_at|time:'H:i' }}, {{ slot.instructor }}">Изменить</a>
+                                    {% endif %}
+                                {% elif own_schedule and availability != 'blocked' %}
+                                    {% url 'new_instructor_request' slot_id=slot.pk as request_url %}
+                                    {% if request_url %}<a class="secondary compact" href="{{ request_url }}">Сообщить об изменении</a>{% endif %}
+                                {% endif %}
+                            </div>
+                        {% endif %}
+                    </article>
+                {% endwith %}
+            {% empty %}
+                <div class="surface"><p class="empty">Слоты по выбранным условиям не найдены.</p></div>
+            {% endfor %}
+        </div>
+    </section>
+</div>
+</div>
+{% endblock %}

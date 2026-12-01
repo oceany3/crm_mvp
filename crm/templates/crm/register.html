@@ -1,0 +1,18 @@
+{% extends 'crm/base.html' %}
+{% block title %}Регистрация клиента{% endblock %}
+{% block layout %}login-layout{% endblock %}
+{% block content %}
+<section class="surface access-card" aria-labelledby="register-title">
+    {% include 'crm/profile_art.html' %}
+    <div class="login-panel">
+        <h1 id="register-title">Регистрация клиента</h1>
+        <form method="post" class="form-stack" novalidate>
+            {% csrf_token %}
+            {{ form.non_field_errors }}
+            {% include 'crm/fields.html' %}
+            <button class="primary" type="submit">Зарегистрироваться</button>
+        </form>
+        <p class="form-link"><a href="{% url 'login' %}">Войти с существующей учётной записью</a></p>
+    </div>
+</section>
+{% endblock %}

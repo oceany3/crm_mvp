@@ -1,0 +1,31 @@
+{% if bookings %}
+    <div class="table-scroll">
+        <table class="responsive-table lesson-table" role="table">
+            <thead><tr><th scope="col">Дата и время</th><th scope="col">Инструктор</th><th scope="col">Услуга</th><th scope="col">Статус</th></tr></thead>
+            <tbody>
+                {% for booking in bookings %}
+                    <tr>
+                        <td data-label="Дата и время">
+                            <a href="{% url 'booking_detail' booking_id=booking.pk %}" class="lesson-date-link" aria-label="Открыть бронирование на {{ booking.starts_at|date:'j E Y' }}, {{ booking.starts_at|time:'H:i' }}–{{ booking.ends_at|time:'H:i' }}">
+                                <span class="lesson-date-box" aria-hidden="true">
+                                    <b>{{ booking.starts_at|date:'d' }}</b>
+                                    <small>{{ booking.starts_at|date:'b' }}</small>
+                                </span>
+                                <span><b class="lesson-hours">{{ booking.starts_at|time:'H:i' }}–{{ booking.ends_at|time:'H:i' }}</b><span class="lesson-year">{{ booking.starts_at|date:'Y' }} год</span></span>
+                            </a>
+                        </td>
+                        <td data-label="Инструктор">{{ booking.slot_snapshot.instructor }}</td>
+                        <td data-label="Услуга">{{ booking.slot_snapshot.service }}</td>
+                        <td data-label="Статус">
+                            <div>{% include 'crm/booking_status.html' with booking=booking only %}
+                                {% if booking.attendance %}<p class="muted">{{ booking.get_attendance_display }}</p>{% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+{% else %}
+    <p class="empty">Бронирований пока нет.</p>
+{% endif %}

@@ -1,0 +1,21 @@
+{% extends 'crm/base.html' %}
+{% block title %}Запрос администратору{% endblock %}
+{% block trainer_schedule_nav %}aria-current="page"{% endblock %}
+{% block content %}
+<a class="back" href="{% url 'my_schedule' %}">К моему расписанию</a>
+<div class="page-head">
+    <div>
+        <h1>Запрос администратору</h1>
+        <p class="muted">{{ slot.starts_at|date:'j E Y' }}, {{ slot.starts_at|time:'H:i' }}–{{ slot.ends_at|time:'H:i' }} · {{ slot.instructor }}</p>
+    </div>
+</div>
+<section class="surface narrow">
+    <form method="post" class="form-stack">
+        {% csrf_token %}
+        <input type="hidden" name="slot_version" value="{{ slot.version }}">
+        {{ form.non_field_errors }}
+        {% include 'crm/fields.html' %}
+        <div><button type="submit" class="primary">Отправить запрос</button></div>
+    </form>
+</section>
+{% endblock %}

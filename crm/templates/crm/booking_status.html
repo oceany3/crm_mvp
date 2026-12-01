@@ -1,0 +1,1 @@
+<span class="status is-{% if booking.status == 'hold' %}held{% else %}{{ booking.status }}{% endif %}">{{ booking.get_status_display }}</span>

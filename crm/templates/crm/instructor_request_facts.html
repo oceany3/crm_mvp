@@ -1,0 +1,13 @@
+<dl>
+    {% if review_queue or user.role == 'admin' %}
+        <div><dt>Инструктор</dt><dd>{{ item.instructor }}</dd></div>
+    {% endif %}
+    <div><dt>Тип запроса</dt><dd>{{ item.get_kind_display }}</dd></div>
+    <div>
+        <dt>Дата и время слота</dt>
+        <dd class="numeric">{{ item.starts_at|date:'j E Y' }}, {{ item.starts_at|time:'H:i' }}–{{ item.ends_at|time:'H:i' }}</dd>
+    </div>
+    <div><dt>Статус</dt><dd><span class="status {% if item.status == 'resolved' %}available{% else %}unavailable{% endif %}">{{ item.get_status_display }}</span></dd></div>
+    {% if item.note %}<div><dt>Комментарий инструктора</dt><dd>{{ item.note }}</dd></div>{% endif %}
+    {% if item.response %}<div><dt>Ответ администратора</dt><dd>{{ item.response }}</dd></div>{% endif %}
+</dl>

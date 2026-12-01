@@ -1,0 +1,45 @@
+{% extends 'crm/base.html' %}
+{% block title %}Запрос инструктора{% endblock %}
+{% block admin_requests_nav %}aria-current="page"{% endblock %}
+{% block content %}
+<a class="back" href="{% url 'admin_instructor_requests' %}">К запросам инструкторов</a>
+<div class="page-head"><h1>Запрос инструктора</h1></div>
+<section class="surface narrow details">
+    {% include 'crm/instructor_request_facts.html' %}
+    {% if can_edit or booking %}
+        <div class="actions booking-actions">
+            {% if can_edit %}
+                <a class="secondary" href="{% url 'edit_slot' slot_id=item.slot_id %}">Изменить слот</a>
+            {% elif booking %}
+                <a class="secondary" href="{% url 'booking_detail' booking_id=booking.pk %}">Открыть бронь</a>
+                <a class="secondary" href="{% url 'transfer_calendar' booking_id=booking.pk %}">Перенести занятие</a>
+            {% endif %}
+        </div>
+    {% endif %}
+</section>
+{% if pending %}
+    {% if not matches_slot %}
+        <p class="notice">Время или инструктор изменились после отправки запроса. Проверьте расписание перед ответом.</p>
+    {% elif is_held %}
+        <p class="notice">Слот сейчас в резерве.</p>
+    {% endif %}
+    <section class="surface narrow">
+        <form method="post" class="form-stack">
+            {% csrf_token %}
+            {{ form.non_field_errors }}
+            {% include 'crm/fields.html' %}
+            {% if can_close %}
+                <p class="muted">Закрытие слота снимает резерв или отменяет подтверждённую бронь. Клиент увидит обновление в «Моих занятиях».</p>
+            {% endif %}
+            <div class="actions">
+                {% if can_close %}
+                    <button type="submit" class="primary" name="action" value="close">Закрыть слот</button>
+                    <button type="submit" class="secondary" name="action" value="resolve">Отметить обработанным</button>
+                {% else %}
+                    <button type="submit" class="primary" name="action" value="resolve">Отметить обработанным</button>
+                {% endif %}
+            </div>
+        </form>
+    </section>
+{% endif %}
+{% endblock %}

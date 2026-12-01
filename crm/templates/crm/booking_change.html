@@ -1,0 +1,29 @@
+{% extends 'crm/base.html' %}
+{% block title %}{{ operation }}{% endblock %}
+{% block clients_nav %}aria-current="page"{% endblock %}
+{% block portal_nav %}aria-current="page"{% endblock %}
+{% block content %}
+{% if target %}<a class="back" href="{% url 'transfer_calendar' booking_id=booking.pk %}">К выбору нового времени</a>
+{% else %}<a class="back" href="{% url 'booking_detail' booking_id=booking.pk %}">К бронированию</a>{% endif %}
+<div class="page-head"><h1>{{ operation }}</h1></div>
+<section class="surface narrow booking-overview" aria-label="Данные записи и действие">
+    <div class="details booking-change-context">
+        {% if target %}<h2 class="booking-change-context-title">Текущая запись</h2>{% endif %}
+        {% include 'crm/booking_summary.html' %}
+        {% if target %}
+            <h2 class="booking-change-context-title">Новое время</h2>
+            <dl class="booking-facts">
+                <div class="booking-when"><dt>Дата и время</dt><dd>{{ target.starts_at|date:'j E Y' }}, {{ target.starts_at|time:'H:i' }}–{{ target.ends_at|time:'H:i' }}</dd></div>
+                <div><dt>Инструктор</dt><dd>{{ target.instructor }}</dd></div>
+                <div><dt>Услуга</dt><dd>{{ target.service }}</dd></div>
+            </dl>
+        {% endif %}
+    </div>
+    <form method="post" class="form-stack" novalidate>
+        {% csrf_token %}
+        {{ form.non_field_errors }}
+        {% include 'crm/fields.html' %}
+        <div><button class="primary" type="submit">{{ operation }}</button></div>
+    </form>
+</section>
+{% endblock %}

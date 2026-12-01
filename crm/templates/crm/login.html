@@ -1,0 +1,26 @@
+{% extends 'crm/base.html' %}
+{% block title %}Вход{% endblock %}
+{% block layout %}login-layout{% endblock %}
+{% block content %}
+<section class="surface access-card" aria-labelledby="sign-in-title">
+    {% include 'crm/profile_art.html' %}
+    <div class="login-panel">
+        <h1 id="sign-in-title">{% if login_role == 'instructor' %}Вход для инструктора{% elif login_role == 'admin' %}Вход для администратора{% elif login_role == 'client' %}Вход для клиента{% else %}Вход в CRM{% endif %}</h1>
+        <p class="muted">Укажите ФИО и телефон учётной записи.</p>
+        <nav class="login-roles" aria-label="Роль для входа">
+            {% for role_value, role_label in roles %}
+                <a href="?role={{ role_value }}{% if next_page %}&amp;next={{ next_page|urlencode }}{% endif %}" {% if login_role == role_value %}aria-current="page"{% endif %}>{{ role_label }}</a>
+            {% endfor %}
+        </nav>
+        <form method="post" class="form-stack" novalidate>
+            {% csrf_token %}
+            {{ form.non_field_errors }}
+            <input type="hidden" name="next" value="{{ next_page }}">
+            <input type="hidden" name="role" value="{{ login_role }}">
+            {% include 'crm/fields.html' %}
+            <button class="primary" type="submit">Войти</button>
+        </form>
+        <p class="form-link"><a href="{% url 'register' %}">Зарегистрироваться как клиент</a></p>
+    </div>
+</section>
+{% endblock %}
