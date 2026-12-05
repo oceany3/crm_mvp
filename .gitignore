@@ -6,5 +6,6 @@ __pycache__/
 *.sqlite3-*
 /docs/design-review/
 /docs/mvp-coverage.md
+/res/
 /docs/crm-mvp-prompt.md
 /crm/static/crm/park-trails.svg

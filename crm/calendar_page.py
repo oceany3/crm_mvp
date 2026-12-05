@@ -37,7 +37,7 @@ def adjacent_month(month, offset):
 def calendar_page(slots, *, now, day, month, instructor):
     today = timezone.localtime(now).date()
     if day is None and month is None:
-        start = slots.filter(starts_at__gte=now).order_by("starts_at").values_list("starts_at", flat=True).first()
+        start = slots.filter(starts_at__gt=now).order_by("starts_at").values_list("starts_at", flat=True).first()
         if start is None:
             start = slots.order_by("-starts_at").values_list("starts_at", flat=True).first()
         day = timezone.localtime(start).date() if start else today

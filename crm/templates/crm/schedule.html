@@ -1,4 +1,5 @@
 {% extends 'crm/base.html' %}
+{% load identity %}
 {% block title %}Расписание{% endblock %}
 {% block schedule_nav %}aria-current="page"{% endblock %}
 {% block trainer_schedule_nav %}aria-current="page"{% endblock %}
@@ -9,10 +10,10 @@
 {% elif client and not portal_calendar %}<a class="back" href="{% url 'client_card' client_id=client.pk %}">К карточке клиента</a>{% endif %}
 <div class="page-head{% if portal_calendar %} mountain-banner{% endif %}">
     <div{% if portal_calendar %} class="mountain-copy"{% endif %}>
-        <h1>{% if transfer %}Выберите новое время{% elif portal_calendar %}Запись на занятие{% elif client %}Выберите слот{% elif own_schedule %}Моё расписание{% else %}Расписание инструкторов{% endif %}</h1>
+        <h1>{% if transfer %}Выберите новое время{% elif portal_calendar %}Расписание занятий{% elif client %}Выберите слот{% elif own_schedule %}Моё расписание{% else %}Расписание инструкторов{% endif %}</h1>
         {% if portal_calendar %}<p>Выберите день в календаре и свободное время у инструктора.</p>{% endif %}
-        {% if client and not portal_calendar %}<p class="muted">Клиент · {{ client.full_name }}</p>{% endif %}
-        {% if own_schedule %}<p class="muted">{{ user.instructor_profile.full_name }}</p>{% endif %}
+        {% if client and not portal_calendar %}<p class="muted">Клиент · {{ client.full_name|person_name }}</p>{% endif %}
+        {% if own_schedule %}<p class="muted">{{ user.instructor_profile.full_name|person_name }}</p>{% endif %}
         {% if transfer %}<p class="muted">Если подходящего времени нет, <a href="{% url 'change_booking' booking_id=transfer.pk action='cancel' %}">можно отменить занятие</a>.</p>{% endif %}
     </div>
     {% if manage_slots %}
@@ -83,11 +84,11 @@
                             <h3 class="numeric">{{ slot.starts_at|time:'H:i' }}–{{ slot.ends_at|time:'H:i' }}</h3>
                             <span class="status is-{{ availability }}">{{ availability.label }}</span>
                         </div>
-                        <p class="slot-instructor">{{ slot.instructor.full_name }}</p>
+                        <p class="slot-instructor">{{ slot.instructor.full_name|person_name }}</p>
                         <p class="muted slot-service">{{ slot.service }}</p>
                         {% if own_schedule and availability == 'booked' %}
                             <div class="slot-customer">
-                                <strong>{{ allocation.client.full_name }}</strong>
+                                <strong>{{ allocation.client.full_name|person_name }}</strong>
                                 {% if allocation.client.equipment_note %}<p class="schedule-note muted">{{ allocation.client.equipment_note }}</p>{% endif %}
                             </div>
                         {% endif %}

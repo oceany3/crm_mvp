@@ -1,0 +1,75 @@
+{% extends 'crm/base.html' %}
+{% load static %}
+{% block title %}Аналитика{% endblock %}
+{% block analytics_nav %}aria-current="page"{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{% static 'crm/analytics.css' %}">{% endblock %}
+{% block content %}
+<header class="page-head"><h1>Аналитика</h1></header>
+<form class="surface report-filters" method="get" aria-label="Параметры отчёта" novalidate>
+    {% include 'crm/fields.html' %}
+    <button class="primary" type="submit">Показать отчёт</button>
+</form>
+{% if not form.errors %}
+    <figure class="surface report-section report-chart" aria-labelledby="chart-title">
+        <figcaption>
+            <h2 id="chart-title">{{ chart.title }}</h2>
+            <p class="muted">{{ chart.caption }}</p>
+        </figcaption>
+        {% if chart.rows and chart.axis_title %}
+            {% include 'crm/daily_chart.html' with chart=chart only %}
+        {% elif chart.rows %}
+            <ul class="chart-bars chart-{{ chart.kind }}">
+                {% for label, value, detail in chart.rows %}
+                    <li>
+                        <span class="chart-label">{{ label }}</span>
+                        <span class="chart-track" aria-hidden="true">
+                            {% if value %}<span class="chart-fill" style="width: {% widthratio value chart.maximum 100 %}%"></span>{% endif %}
+                        </span>
+                        <strong class="chart-value">{{ detail }}</strong>
+                    </li>
+                {% endfor %}
+            </ul>
+        {% else %}
+            <p class="report-empty">В выбранном периоде нет слотов для построения графика.</p>
+        {% endif %}
+    </figure>
+    <section class="surface report-section" aria-labelledby="slot-statistics">
+        <h2 id="slot-statistics">Слоты и ближайшее время для записи</h2>
+        {% if has_slots %}
+            <dl class="report-totals">
+                <div><dt>Загрузка</dt><dd>{% if slots.capacity %}{{ slots.load }}%{% else %}—{% endif %}</dd></div>
+                <div><dt>Открыто слотов</dt><dd>{{ slots.capacity }}</dd></div>
+                <div><dt>Занято</dt><dd>{{ slots.booked }}</dd></div>
+                <div><dt>В резерве</dt><dd>{{ slots.held }}</dd></div>
+                <div><dt>Можно записать</dt><dd>{{ slots.free }}</dd></div>
+            </dl>
+            <div class="table-scroll"><table class="responsive-table report-table" role="table">
+                <thead><tr><th scope="col">Инструктор</th><th scope="col">Загрузка</th><th scope="col">Открыто</th><th scope="col">Занято</th><th scope="col">В резерве</th><th scope="col">Можно записать</th><th scope="col">Ближайшее свободное время</th></tr></thead>
+                <tbody>{% for person, figures in by_instructor %}
+                    <tr><td data-label="Инструктор">{{ person }}</td>
+                        <td data-label="Загрузка">{% if figures.capacity %}{{ figures.load }}%{% else %}—{% endif %}</td>
+                        <td data-label="Открыто">{{ figures.capacity }}</td><td data-label="Занято">{{ figures.booked }}</td>
+                        <td data-label="В резерве">{{ figures.held }}</td><td data-label="Можно записать">{{ figures.free }}</td>
+                        <td data-label="Ближайший слот">{% with slot=figures.next_free %}{% if slot %}<a href="{% url 'schedule' %}?day={{ slot.starts_at|date:'Y-m-d' }}&amp;instructor={{ person.pk }}">{{ slot.starts_at|date:'d.m.Y, H:i' }}</a>{% else %}—{% endif %}{% endwith %}</td>
+                    </tr>
+                {% endfor %}</tbody>
+            </table></div>
+            <details class="report-days"><summary>Таблица по дням</summary>
+                <div class="table-scroll"><table class="responsive-table report-table" role="table">
+                    <thead><tr><th scope="col">Дата</th><th scope="col">Загрузка</th><th scope="col">Открыто</th><th scope="col">Занято</th><th scope="col">В резерве</th><th scope="col">Можно записать</th><th scope="col">Закрыто</th></tr></thead>
+                    <tbody>{% for day, figures in by_day %}<tr>
+                        <td data-label="Дата"><a href="{% url 'schedule' %}?day={{ day|date:'Y-m-d' }}{% if selected %}&amp;instructor={{ selected.pk }}{% endif %}">{{ day|date:'d.m.Y' }}</a></td>
+                        <td data-label="Загрузка">{% if figures.capacity %}{{ figures.load }}%{% else %}—{% endif %}</td>
+                        <td data-label="Открыто">{{ figures.capacity }}</td><td data-label="Занято">{{ figures.booked }}</td>
+                        <td data-label="В резерве">{{ figures.held }}</td><td data-label="Можно записать">{{ figures.free }}</td><td data-label="Закрыто">{{ figures.blocked }}</td>
+                    </tr>{% endfor %}</tbody>
+                </table></div>
+            </details>
+        {% else %}<p class="report-empty">За выбранный период слоты не запланированы.</p>{% endif %}
+    </section>
+{% endif %}
+<section class="surface report-section rental-placeholder" id="rental" aria-labelledby="rental-title">
+    <h2 id="rental-title">Прокат</h2>
+    <p class="muted">Здесь появятся данные проката, когда парк начнёт вести учёт выдач в CRM.</p>
+</section>
+{% endblock %}

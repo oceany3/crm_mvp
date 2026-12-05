@@ -1,5 +1,5 @@
 from django.contrib import messages
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -9,8 +9,10 @@ from django.views.decorators.http import require_GET, require_http_methods
 
 from .auth import administrator_required, instructor_required
 from .bookings import record_change
+from .forms import SlotForm
 from .instructor_forms import InstructorRequestForm, InstructorRequestReviewForm
 from .models import Booking, BookingChange, InstructorRequest, Slot
+from .slot_editing import save_slot_form, slot_initial
 
 
 def current_instructor(request):
@@ -76,6 +78,8 @@ def close_requested_slot(item, actor, now):
     slot = item.slot
     confirmed = slot.bookings.filter(status=Booking.Status.CONFIRMED).first()
     if confirmed:
+        if not confirmed.can_change:
+            raise ValidationError("Занятие уже проведено. Закрыть слот по запросу нельзя.")
         record_change(
             confirmed, actor, BookingChange.Action.CANCEL,
             {
@@ -89,49 +93,88 @@ def close_requested_slot(item, actor, now):
     slot.save(update_fields=["blocked"])
 
 
+def change_review_status(item, actor, action, response):
+    if action == "reopen":
+        if item.status == InstructorRequest.Status.PENDING:
+            return "Запрос уже ожидает рассмотрения."
+        if item.status != InstructorRequest.Status.RESOLVED:
+            raise ValidationError("Этот запрос завершён закрытием слота.")
+        duplicate = InstructorRequest.objects.filter(
+            instructor=item.instructor, slot=item.slot, starts_at=item.starts_at,
+            duration_minutes=item.duration_minutes, kind=item.kind, status=InstructorRequest.Status.PENDING,
+        ).exists()
+        if duplicate:
+            raise ValidationError("По этому слоту уже есть необработанный запрос того же типа.")
+        item.status = InstructorRequest.Status.PENDING
+        item.reviewed_by = None
+        item.reviewed_at = None
+        item.save(update_fields=["status", "reviewed_by", "reviewed_at"])
+        return "Запрос отмечен необработанным."
+
+    if action not in {"resolve", "close"}:
+        raise ValidationError("Выберите действие для запроса.")
+    if item.status != InstructorRequest.Status.PENDING:
+        return "Запрос уже обработан."
+
+    now = timezone.now()
+    if action == "close":
+        if item.kind != InstructorRequest.Kind.ABSENCE or not item.matches_slot:
+            raise ValidationError("Слот можно закрыть по запросу об отсутствии для исходного времени и инструктора.")
+        close_requested_slot(item, actor, now)
+    item.status = InstructorRequest.Status.CLOSED if action == "close" else InstructorRequest.Status.RESOLVED
+    item.response = response
+    item.reviewed_by = actor
+    item.reviewed_at = now
+    item.save(update_fields=["status", "response", "reviewed_by", "reviewed_at"])
+    return "Слот закрыт. Расписание и бронирование обновлены." if action == "close" else "Запрос обработан."
+
+
 @never_cache
 @administrator_required
 @require_http_methods(["GET", "POST"])
 def admin_review_instructor_request(request, request_id):
-    queue = InstructorRequest.objects.select_related("slot", "instructor")
+    queue = InstructorRequest.objects.select_related("instructor", "slot__instructor")
     item = get_object_or_404(queue, pk=request_id)
-    form = InstructorRequestReviewForm(request.POST if request.method == "POST" else None)
-    if form.is_valid():
-        action = request.POST.get("action")
-        with transaction.atomic():
-            item = get_object_or_404(queue, pk=request_id)
-            if item.status != InstructorRequest.Status.PENDING:
-                messages.info(request, "Запрос уже обработан.")
-                return redirect("admin_review_instructor_request", request_id=item.pk)
-
-            if action not in {"resolve", "close"}:
-                form.add_error(None, "Выберите действие для запроса.")
-            elif action == "close" and (item.kind != InstructorRequest.Kind.ABSENCE or not item.matches_slot):
-                form.add_error(None, "Слот можно закрыть по запросу об отсутствии для исходного времени и инструктора.")
-            else:
-                now = timezone.now()
-                if action == "close":
-                    close_requested_slot(item, request.user, now)
-                item.status = InstructorRequest.Status.CLOSED if action == "close" else InstructorRequest.Status.RESOLVED
-                item.response = form.cleaned_data["response"]
-                item.reviewed_by = request.user
-                item.reviewed_at = now
-                item.save(update_fields=["status", "response", "reviewed_by", "reviewed_at"])
-
-        if not form.errors:
-            if action == "close":
-                messages.success(request, "Слот закрыт. Расписание и бронирование обновлены.")
-            else:
-                messages.success(request, "Запрос обработан.")
-            return redirect("admin_review_instructor_request", request_id=item.pk)
+    action = request.POST.get("action")
+    review_form = InstructorRequestReviewForm(
+        request.POST if action in {"resolve", "close"} else None, initial={"response": item.response},
+    )
+    slot_form = None
+    open_editor = action == "save_slot"
+    if request.method == "POST":
+        try:
+            with transaction.atomic():
+                item = get_object_or_404(queue, pk=request_id)
+                if action == "save_slot":
+                    if item.status != InstructorRequest.Status.PENDING or not item.matches_slot:
+                        raise ValidationError("Запрос или исходный слот изменился. Проверьте текущие данные.")
+                    slot_form = SlotForm(request.POST)
+                    if save_slot_form(slot_form, item.slot):
+                        messages.success(request, "Изменения слота сохранены.")
+                        slot_form = None
+                        open_editor = False
+                elif action not in {"resolve", "close"} or review_form.is_valid():
+                    note = review_form.cleaned_data["response"] if review_form.is_bound else ""
+                    result = change_review_status(item, request.user, action, note)
+                    messages.success(request, result)
+                    if action == "close":
+                        return redirect("admin_review_instructor_request", request_id=item.pk)
+        except ValidationError as error:
+            messages.error(request, error.messages[0])
+            slot_form = None
+        item = get_object_or_404(queue, pk=request_id)
 
     pending = item.status == InstructorRequest.Status.PENDING
     matches_slot = item.matches_slot
     allocation = item.slot.allocation if pending and matches_slot else None
+    booking = allocation if allocation and allocation.status == Booking.Status.CONFIRMED else None
+    can_edit = pending and matches_slot and allocation is None
+    if can_edit and slot_form is None:
+        slot_form = SlotForm(initial=slot_initial(item.slot))
     return render(request, "crm/admin_instructor_request.html", {
-        "item": item, "form": form, "pending": pending, "matches_slot": matches_slot,
-        "can_close": pending and matches_slot and item.kind == InstructorRequest.Kind.ABSENCE,
-        "can_edit": pending and matches_slot and allocation is None,
-        "booking": allocation if allocation and allocation.status == Booking.Status.CONFIRMED else None,
+        "item": item, "form": review_form, "pending": pending, "matches_slot": matches_slot,
+        "can_close": pending and matches_slot and item.kind == InstructorRequest.Kind.ABSENCE
+                     and (not booking or booking.can_change),
+        "can_edit": can_edit, "slot_form": slot_form, "open_editor": open_editor, "booking": booking,
         "is_held": allocation and allocation.status == Booking.Status.HOLD,
     })

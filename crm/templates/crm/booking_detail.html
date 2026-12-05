@@ -1,4 +1,5 @@
 {% extends 'crm/base.html' %}
+{% load identity %}
 {% block title %}Бронирование{% endblock %}
 {% block clients_nav %}aria-current="page"{% endblock %}
 {% block portal_nav %}aria-current="page"{% endblock %}
@@ -7,7 +8,7 @@
 {% else %}<a class="back" href="{% url 'portal' %}">К моим занятиям</a>{% endif %}
 <div class="page-head booking-record-head">
     {% if user.role == 'admin' %}
-        <div><p class="record-kind">Бронирование</p><h1>{{ booking.client.full_name }}</h1></div>
+        <div><p class="record-kind">Бронирование</p><h1>{{ booking.client.full_name|person_name }}</h1></div>
     {% else %}
         <div><p class="record-kind">Бронирование</p><h1>{{ booking.starts_at|date:'j E Y' }}, {{ booking.starts_at|time:'H:i' }}</h1></div>
     {% endif %}
@@ -18,6 +19,7 @@
     {% include 'crm/booking_summary.html' with client_in_heading=True %}
     {% if can_change %}
         <div class="actions booking-actions">
+            {% if can_complete %}<form method="post" action="{% url 'complete_booking' booking_id=booking.pk %}">{% csrf_token %}<button class="primary" type="submit">Отметить проведение</button></form>{% endif %}
             <a class="secondary" href="{% url 'change_booking' booking_id=booking.pk action='cancel' %}">Отменить занятие</a>
             {% if user.role == 'admin' %}
                 <a class="secondary" href="{% url 'change_booking' booking_id=booking.pk action='no_show' %}">Отметить неявку</a>

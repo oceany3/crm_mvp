@@ -1,4 +1,22 @@
 .schedule-workspace { container: schedule / inline-size; }
+.request-review {
+    display: grid; align-items: start; gap: 1.15rem;
+    grid-template-columns: minmax(0, 40rem) minmax(0, 34rem);
+}
+.request-review-main { display: grid; align-content: start; gap: .9rem; }
+.request-review-main > * { min-width: 0; margin: 0; }
+.slot-editor { min-width: 0; }
+.slot-editor summary { cursor: pointer; list-style: none; }
+.slot-editor summary::-webkit-details-marker { display: none; }
+.slot-editor summary::after {
+    content: ""; width: .48rem; height: .48rem; margin-left: .55rem;
+    border: solid currentColor; border-width: 0 .11rem .11rem 0; transform: translateY(-.1rem) rotate(45deg);
+}
+.slot-editor[open] summary::after { transform: translateY(.1rem) rotate(225deg); }
+.slot-editor form { margin-top: .6rem; }
+@media (max-width: 58rem) {
+    .request-review { grid-template-columns: minmax(0, 1fr); max-width: 40rem; }
+}
 .schedule-workspace .month-view { container: month-panel / inline-size; }
 .schedule-workspace .day-view { container: day-panel / inline-size; }
 .schedule-workspace .month-toolbar { gap: .45rem; }

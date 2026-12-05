@@ -75,7 +75,7 @@ class Command(BaseCommand):
             slot = ensure_demo_record(
                 Slot, f"slot/{key}", instructor=instructors[instructor_key], starts_at=starts_at,
                 duration_minutes=values.get("duration_minutes", 60),
-                service=values.get("service", "Индивидуальное занятие"),
+                service=values.get("service", Slot.Service.MIXED),
             )
             slots[slot.instructor_id].append(slot)
 

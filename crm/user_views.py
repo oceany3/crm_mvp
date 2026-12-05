@@ -8,15 +8,17 @@ from django.views.decorators.http import require_GET, require_http_methods
 from .accounts import create_account, link_profile
 from .auth import administrator_required
 from .forms import AccountAccessForm, AccountForm
-from .models import Account
+from .models import Account, Instructor
 
 
 @never_cache
 @administrator_required
 @require_GET
 def users(request):
-    accounts = Account.objects.order_by("full_name", "phone")
-    return render(request, "crm/users.html", {"accounts": accounts})
+    accounts = Account.objects.select_related("client_profile", "instructor_profile").order_by("full_name", "phone")
+    return render(request, "crm/users.html", {
+        "accounts": accounts, "unlinked_instructors": Instructor.objects.filter(account=None).order_by("full_name"),
+    })
 
 
 @never_cache

@@ -12,12 +12,12 @@ SLOTS = {
     "morning": {
         "start": "2026-12-05T11:00",
         "duration_minutes": 60,
-        "service": "Индивидуальное занятие",
+        "service": "Занятие по горным лыжам",
     },
     "noon": {
         "start": "2026-12-05T12:00",
         "duration_minutes": 60,
-        "service": "Индивидуальное занятие",
+        "service": "Занятие по сноуборду",
     },
     "lesina-05": {"instructor": "lesina", "start": "2026-12-05T10:00"},
     "savin-05": {"instructor": "savin", "start": "2026-12-05T13:30"},

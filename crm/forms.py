@@ -3,29 +3,28 @@ from datetime import timedelta, timezone
 from django import forms
 
 from .identity import (
-    PHONE_ERROR, PHONE_EXAMPLE, format_phone, is_russian_phone, normalize_name, normalize_phone,
+    PHONE_ERROR, PHONE_EXAMPLE, format_phone, is_russian_phone, matches_stored_name, normalize_name, normalize_phone,
     phone_has_valid_syntax, validate_full_name,
 )
-from .models import Account, BookingChange, Client, Instructor
+from .models import Account, BookingChange, Client, Instructor, Slot
 
 
 DUPLICATE_PHONE = "Карточка с таким телефоном уже существует."
 
 
 class FullNameField(forms.CharField):
-    def __init__(self, *, minimum_parts=1, validate_name=True):
-        self.minimum_parts = minimum_parts
+    def __init__(self, *, validate_name=True):
         self.validate_name = validate_name
         super().__init__(
-            label="ФИО", max_length=150,
+            label="Фамилия и имя", max_length=150,
             widget=forms.TextInput(attrs={"autocomplete": "name", "autocapitalize": "words"}),
-            error_messages={"required": "Укажите ФИО."},
+            error_messages={"required": "Укажите фамилию и имя."},
         )
 
     def clean(self, value):
         value = normalize_name(super().clean(value))
         if self.validate_name:
-            validate_full_name(value, minimum_parts=self.minimum_parts)
+            validate_full_name(value)
         return value
 
 
@@ -79,18 +78,18 @@ class LoginForm(forms.Form):
             except forms.ValidationError as error:
                 # Preserve credentials entered before name validation was introduced.
                 name = Account.objects.filter(phone=data.get("phone")).values_list("full_name", flat=True).first()
-                if not name or normalize_name(name).casefold() != data["full_name"].casefold():
+                if not name or not matches_stored_name(name, data["full_name"]):
                     self.add_error("full_name", error)
         return data
 
 
 class ClientForm(forms.ModelForm):
-    full_name = FullNameField(minimum_parts=2)
+    full_name = FullNameField()
     phone = PhoneField()
 
     class Meta:
         model = Client
-        fields = ["full_name", "phone", "source", "equipment_note", "comment"]
+        fields = ["full_name", "phone", "equipment_note", "comment"]
         widgets = {
             "equipment_note": forms.Textarea(attrs={"rows": 2}),
             "comment": forms.Textarea(attrs={"rows": 2}),
@@ -103,6 +102,7 @@ class ClientNotesForm(ClientForm):
 
     class Meta(ClientForm.Meta):
         fields = ["source", "equipment_note", "comment"]
+        labels = {"source": "Откуда клиент узнал о парке (необязательно)"}
 
 
 class CalendarForm(forms.Form):
@@ -125,7 +125,6 @@ MANAGED_ROLES = [(role.value, role.label) for role in (Account.Role.INSTRUCTOR, 
 
 
 class AccountForm(RegistrationForm):
-    full_name = FullNameField(minimum_parts=2)
     role = forms.ChoiceField(label="Роль", choices=MANAGED_ROLES)
 
 
@@ -146,7 +145,9 @@ class SlotForm(forms.Form):
         format="%H:%M", attrs={"type": "time", "step": 60},
     ))
     duration_minutes = forms.IntegerField(label="Длительность, мин", min_value=1, max_value=32767)
-    service = forms.CharField(label="Услуга", max_length=150)
+    service = forms.ChoiceField(
+        label="Услуга", choices=[("", "Выберите услугу"), *Slot.Service.choices],
+    )
     blocked = forms.BooleanField(label="Закрыть слот для записи", required=False)
     slot_version = forms.CharField(max_length=64, required=False, widget=forms.HiddenInput)
 

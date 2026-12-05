@@ -1,6 +1,6 @@
 {% extends 'crm/base.html' %}
 {% load identity %}
-{% block title %}{{ client.full_name }}{% endblock %}
+{% block title %}{{ client.full_name|person_name }}{% endblock %}
 {% block clients_nav %}aria-current="page"{% endblock %}
 {% block content %}
 <nav class="record-crumbs" aria-label="Положение в CRM">
@@ -12,12 +12,15 @@
         <section class="record-profile" aria-labelledby="client-name">
             {% include 'crm/profile_art.html' %}
             <div class="record-profile-info">
-                <h1 id="client-name">{{ client.full_name }}</h1>
+                <h1 id="client-name">{{ client.full_name|person_name }}</h1>
                 <p class="record-phone numeric">{{ client.phone|phone_display }}</p>
-                <a class="primary record-book" href="{% url 'booking_schedule' client_id=client.pk %}">
-                    {% include 'crm/icon.html' with name='calendar' only %}
-                    Записать на занятие
-                </a>
+                <div class="actions record-contact-actions">
+                    <a class="primary record-book" href="{% url 'booking_schedule' client_id=client.pk %}">
+                        {% include 'crm/icon.html' with name='calendar' only %}
+                        Записать на занятие
+                    </a>
+                    <a class="secondary" href="{% url 'edit_client_contacts' client_id=client.pk %}">Изменить данные клиента</a>
+                </div>
             </div>
         </section>
         <section class="surface record-card-history" aria-labelledby="card-history-title">
@@ -26,7 +29,7 @@
                 {% for change in card_changes %}
                     <li class="card-history-entry">
                         <div class="card-history-meta">
-                            <strong>{{ change.actor.full_name }}</strong>
+                            <strong>{{ change.actor.full_name|person_name }}</strong>
                             <time class="muted" datetime="{{ change.created_at|date:'c' }}">{{ change.created_at|date:'d.m.Y, H:i' }}</time>
                         </div>
                         <dl class="card-history-fields">
@@ -66,12 +69,12 @@
             </div>
             {% if client.source or client.equipment_note or client.comment %}
                 <dl class="record-note-fields">
-                    {% if client.source %}<div><dt>Источник</dt><dd>{{ client.source }}</dd></div>{% endif %}
+                    {% if client.source %}<div><dt>Откуда клиент узнал о парке</dt><dd>{{ client.source }}</dd></div>{% endif %}
                     {% if client.equipment_note %}<div><dt>Заметка о снаряжении</dt><dd>{{ client.equipment_note }}</dd></div>{% endif %}
                     {% if client.comment %}<div><dt>Комментарий</dt><dd>{{ client.comment }}</dd></div>{% endif %}
                 </dl>
             {% else %}
-                <p class="muted">Источник и заметки пока не указаны.</p>
+                <p class="muted">Дополнительных сведений пока нет.</p>
             {% endif %}
         </section>
     </div>

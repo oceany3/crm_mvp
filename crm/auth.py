@@ -5,14 +5,14 @@ from django.contrib.auth.views import redirect_to_login
 from django.core.exceptions import PermissionDenied
 from django.urls import reverse
 
-from .identity import normalize_name
+from .identity import matches_stored_name
 from .models import Account
 
 
 class PhoneBackend(BaseBackend):
     def authenticate(self, request, full_name, phone):
         account = Account.objects.filter(phone=phone, is_active=True).first()
-        if account and normalize_name(account.full_name).casefold() == normalize_name(full_name).casefold():
+        if account and matches_stored_name(account.full_name, full_name):
             return account
         return None
 

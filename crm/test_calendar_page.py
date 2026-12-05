@@ -1,5 +1,6 @@
 from datetime import datetime
 from io import StringIO
+from unittest.mock import patch
 
 from django.core.management import call_command
 from django.test import TestCase
@@ -29,7 +30,8 @@ class CalendarPageTests(TestCase):
         self.assertContains(january, "12:00–13:00")
         self.assertContains(january, 'value="2027-01-03"')
 
-    def test_instructor_filter_limits_day_and_month_counts(self):
+    @patch("django.utils.timezone.now", return_value=timezone.make_aware(datetime(2026, 12, 4, 9)))
+    def test_instructor_filter_limits_day_and_month_counts(self, _now):
         client = Account.objects.create(full_name="Клиент Проверки", phone="+79190001010", role=Account.Role.CLIENT)
         Client.objects.create(full_name=client.full_name, phone=client.phone, account=client)
         self.client.force_login(client)

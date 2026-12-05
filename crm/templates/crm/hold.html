@@ -6,7 +6,7 @@
 <div class="page-head"><h1>Подтверждение записи</h1></div>
 <section class="surface narrow details booking-overview" aria-label="Данные записи">
     {% include 'crm/booking_summary.html' %}
-    <p class="booking-hold-expiry muted">Слот в резерве до <strong>{{ booking.expires_at|time:'H:i:s' }}</strong> по московскому времени.</p>
+    <p class="muted">Это время временно закреплено за вами. Подтвердите запись.</p>
     <form method="post">
         {% csrf_token %}
         <button class="primary" type="submit">Подтвердить запись</button>

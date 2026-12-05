@@ -1,3 +1,4 @@
+{% load identity %}
 {% load static %}
 <!doctype html>
 <html lang="ru">
@@ -9,20 +10,22 @@
     <link rel="stylesheet" href="{% static 'crm/workspace.css' %}">
     <link rel="stylesheet" href="{% static 'crm/records.css' %}">
     <link rel="stylesheet" href="{% static 'crm/states.css' %}">
+    {% block page_css %}{% endblock %}
     <script src="{% static 'crm/phone.js' %}" defer></script>
 </head>
 <body>
 <a class="skip-link" href="#workspace">К содержимому</a>
 <header class="topbar">
     <div class="topbar-inner">
-        <a class="brand" href="{% if user.role == 'instructor' %}{% url 'my_schedule' %}{% elif user.role == 'client' %}{% url 'portal' %}{% else %}{% url 'clients' %}{% endif %}" aria-label="CRM тюбинг-парка «Елагино»">
+        <a class="brand" href="{% url 'home' %}" aria-label="CRM тюбинг-парка «Елагино»">
             <span class="brand-mark">{% include 'crm/icon.html' with name='tube' only %}</span>
             <span class="brand-text"><strong>Елагино</strong><small>CRM тюбинг-парка</small></span>
         </a>
         {% if user.role == 'admin' %}
             <nav aria-label="Основная навигация">
-                <a href="{% url 'clients' %}" {% block clients_nav %}{% endblock %}>Клиенты</a>
                 <a href="{% url 'schedule' %}" {% block schedule_nav %}{% endblock %}>Расписание</a>
+                <a href="{% url 'clients' %}" {% block clients_nav %}{% endblock %}>Клиенты</a>
+                <a href="{% url 'analytics' %}" {% block analytics_nav %}{% endblock %}>Аналитика</a>
                 <a href="{% url 'users' %}" {% block users_nav %}{% endblock %}>Пользователи</a>
                 <a href="{% url 'admin_instructor_requests' %}" {% block admin_requests_nav %}{% endblock %}>Запросы инструкторов</a>
             </nav>
@@ -33,16 +36,16 @@
             </nav>
         {% elif user.role == 'client' %}
             <nav aria-label="Основная навигация">
+                <a href="{% url 'portal_calendar' %}" {% block portal_calendar_nav %}{% endblock %}>Расписание</a>
                 <a href="{% url 'portal' %}" {% block portal_nav %}{% endblock %}>Мои занятия</a>
-                <a href="{% url 'portal_calendar' %}" {% block portal_calendar_nav %}{% endblock %}>Записаться</a>
                 <a href="{% url 'client_profile' %}" {% block profile_nav %}{% endblock %}>Мой профиль</a>
             </nav>
         {% endif %}
         {% if user.is_authenticated %}
             <div class="account">
                 {% if user.role != 'client' %}
-                <span class="account-avatar" aria-hidden="true">{{ user.full_name|first|upper }}</span>
-                <div class="account-label"><strong>{{ user.full_name }}</strong><small>{{ user.get_role_display }}</small></div>
+                <span class="account-avatar" aria-hidden="true">{{ user.full_name|person_name|first|upper }}</span>
+                <div class="account-label"><strong>{{ user.full_name|person_name }}</strong><small>{{ user.get_role_display }}</small></div>
                 {% endif %}
                 <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="quiet" type="submit">Выйти</button></form>
             </div>

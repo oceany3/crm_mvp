@@ -1,17 +1,21 @@
 from django.urls import path
 
-from . import booking_views, instructor_views, user_views, views
+from . import analytics, booking_views, contact_views, instructor_views, user_views, views
 
 
 urlpatterns = [
-    path("", views.clients, name="clients"),
+    path("", views.home, name="home"),
+    path("clients/", views.clients, name="clients"),
     path("login/", views.sign_in, name="login"),
     path("register/", views.register, name="register"),
     path("logout/", views.sign_out, name="logout"),
     path("clients/new/", views.new_client, name="new_client"),
     path("clients/<uuid:client_id>/", views.client_card, name="client_card"),
     path("clients/<uuid:client_id>/notes/", views.edit_client_notes, name="edit_client_notes"),
+    path("clients/<uuid:client_id>/contacts/", contact_views.edit_client_contacts, name="edit_client_contacts"),
+    path("instructors/<uuid:instructor_id>/contacts/", contact_views.edit_instructor_contacts, name="edit_instructor_contacts"),
     path("calendar/", views.schedule, name="schedule"),
+    path("analytics/", analytics.report, name="analytics"),
     path("calendar/new/", views.manage_slot, name="new_slot"),
     path("calendar/<uuid:slot_id>/edit/", views.manage_slot, name="edit_slot"),
     path("my-schedule/", views.my_schedule, name="my_schedule"),
@@ -24,10 +28,12 @@ urlpatterns = [
     path("users/<uuid:account_id>/access/", user_views.edit_user_access, name="edit_user_access"),
     path("portal/", booking_views.portal, name="portal"),
     path("portal/profile/", booking_views.client_profile, name="client_profile"),
+    path("portal/profile/edit/", contact_views.edit_my_profile, name="edit_my_profile"),
     path("portal/calendar/", views.portal_calendar, name="portal_calendar"),
     path("portal/reserve/<uuid:slot_id>/", booking_views.reserve, name="reserve"),
     path("portal/hold/<int:booking_id>/", booking_views.confirm_hold, name="confirm_hold"),
     path("bookings/<int:booking_id>/", booking_views.booking_detail, name="booking_detail"),
+    path("bookings/<int:booking_id>/complete/", booking_views.complete_booking, name="complete_booking"),
     path("bookings/<int:booking_id>/transfer/", booking_views.transfer_calendar, name="transfer_calendar"),
     path("bookings/<int:booking_id>/transfer/<uuid:slot_id>/", booking_views.change_booking, {"action": "move"}, name="confirm_transfer"),
     path("bookings/<int:booking_id>/change/<str:action>/", booking_views.change_booking, name="change_booking"),

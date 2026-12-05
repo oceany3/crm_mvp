@@ -1,15 +1,16 @@
+{% load identity %}
 <dl class="booking-facts">
     {% if user.role == 'admin' and not client_in_heading %}
-        <div class="booking-customer"><dt>Клиент</dt><dd>{{ booking.client.full_name }}</dd></div>
+        <div class="booking-customer"><dt>Клиент</dt><dd>{{ booking.client.full_name|person_name }}</dd></div>
     {% endif %}
     <div class="booking-when"><dt>Дата и время</dt><dd>{{ booking.starts_at|date:'j E Y' }}, {{ booking.starts_at|time:'H:i' }}–{{ booking.ends_at|time:'H:i' }}</dd></div>
-    <div><dt>Инструктор</dt><dd>{{ booking.slot_snapshot.instructor }}</dd></div>
+    <div><dt>Инструктор</dt><dd>{{ booking.slot_snapshot.instructor|person_name }}</dd></div>
     <div><dt>Услуга</dt><dd>{{ booking.slot_snapshot.service }}</dd></div>
     <div>
         <dt>Статус</dt>
         <dd class="booking-statuses">
             {% include 'crm/booking_status.html' %}
-            {% if booking.attendance %}<span class="status unavailable">{{ booking.get_attendance_display }}</span>{% endif %}
         </dd>
     </div>
+    {% if booking.lesson_outcome %}<div><dt>Результат занятия</dt><dd>{{ booking.lesson_outcome }}</dd></div>{% endif %}
 </dl>

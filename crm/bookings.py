@@ -1,6 +1,7 @@
 from datetime import timedelta
 
 from django.conf import settings
+from django.core.exceptions import ValidationError
 
 from .models import Booking, BookingChange, Slot
 
@@ -11,11 +12,13 @@ def create_booking(slot, client, actor, now, *, hold=False):
     return Booking.objects.create(
         slot=slot, client=client, created_by=actor,
         status=Booking.Status.HOLD if hold else Booking.Status.CONFIRMED,
-        expires_at=now + timedelta(minutes=settings.CRM_HOLD_MINUTES) if hold else None,
+        expires_at=min(slot.starts_at, now + timedelta(minutes=settings.CRM_HOLD_MINUTES)) if hold else None,
     )
 
 
 def record_change(booking, actor, action, data, now, *, replacement=None):
+    if booking.completed_at is not None:
+        raise ValidationError("Занятие уже проведено.")
     initiator = ""
     late_cancellation = False
     if action == BookingChange.Action.CANCEL:

@@ -46,10 +46,27 @@ def normalize_name(value):
     return unicodedata.normalize("NFC", " ".join(value.split()))
 
 
-def validate_full_name(value, *, minimum_parts=1):
+def name_without_patronymic(value):
+    """Render the old free-text name in either of the two common Russian name orders."""
+    parts = normalize_name(value or "").split()
+    if len(parts) >= 3:
+        for index in (1, len(parts) - 1):
+            if parts[index].casefold().endswith(("ич", "овна", "евна", "ична")):
+                del parts[index]
+                break
+    return " ".join(parts)
+
+
+def matches_stored_name(stored, entered):
+    entered = normalize_name(entered).casefold()
+    if entered == normalize_name(stored).casefold():
+        return True
+    names = name_without_patronymic(stored).casefold().split()
+    return len(names) == 2 and sorted(names) == sorted(entered.split())
+
+
+def validate_full_name(value):
     parts = value.split()
-    if len(parts) < minimum_parts:
-        raise ValidationError("Укажите имя и фамилию.", code="incomplete_name")
     for part in parts:
         for segment in re.split(r"[-‑'’]", part):
             if not segment or not segment[0].isalpha() or not all(
@@ -59,3 +76,5 @@ def validate_full_name(value, *, minimum_parts=1):
                 raise ValidationError(
                     "В имени допустимы буквы, пробелы, дефисы и апострофы.", code="invalid_name",
                 )
+    if len(parts) != 2:
+        raise ValidationError("Укажите фамилию и имя без отчества.", code="name_parts")

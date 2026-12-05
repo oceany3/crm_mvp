@@ -4,42 +4,58 @@
 {% block content %}
 <a class="back" href="{% url 'admin_instructor_requests' %}">К запросам инструкторов</a>
 <div class="page-head"><h1>Запрос инструктора</h1></div>
-<section class="surface narrow details">
-    {% include 'crm/instructor_request_facts.html' %}
-    {% if can_edit or booking %}
-        <div class="actions booking-actions">
-            {% if can_edit %}
-                <a class="secondary" href="{% url 'edit_slot' slot_id=item.slot_id %}">Изменить слот</a>
-            {% elif booking %}
-                <a class="secondary" href="{% url 'booking_detail' booking_id=booking.pk %}">Открыть бронь</a>
-                <a class="secondary" href="{% url 'transfer_calendar' booking_id=booking.pk %}">Перенести занятие</a>
+<div class="request-review">
+    <div class="request-review-main">
+        <section class="surface details">
+            {% include 'crm/instructor_request_facts.html' %}
+            {% if booking %}
+                <div class="actions booking-actions">
+                    <a class="secondary" href="{% url 'booking_detail' booking_id=booking.pk %}">Открыть бронь</a>
+                    {% if booking.can_change %}<a class="secondary" href="{% url 'transfer_calendar' booking_id=booking.pk %}">Перенести занятие</a>{% endif %}
+                </div>
             {% endif %}
-        </div>
-    {% endif %}
-</section>
-{% if pending %}
-    {% if not matches_slot %}
-        <p class="notice">Время или инструктор изменились после отправки запроса. Проверьте расписание перед ответом.</p>
-    {% elif is_held %}
-        <p class="notice">Слот сейчас в резерве.</p>
-    {% endif %}
-    <section class="surface narrow">
-        <form method="post" class="form-stack">
-            {% csrf_token %}
-            {{ form.non_field_errors }}
-            {% include 'crm/fields.html' %}
-            {% if can_close %}
-                <p class="muted">Закрытие слота снимает резерв или отменяет подтверждённую бронь. Клиент увидит обновление в «Моих занятиях».</p>
+        </section>
+        {% if pending %}
+            {% if not matches_slot %}
+                <p class="notice">После отправки запроса слот изменился. Сейчас в расписании · {{ item.slot.starts_at|date:'j E Y' }}, {{ item.slot.starts_at|time:'H:i' }}–{{ item.slot.ends_at|time:'H:i' }} · {{ item.slot.instructor }}.</p>
+            {% elif is_held %}
+                <p class="notice">Слот сейчас в резерве.</p>
             {% endif %}
-            <div class="actions">
-                {% if can_close %}
-                    <button type="submit" class="primary" name="action" value="close">Закрыть слот</button>
-                    <button type="submit" class="secondary" name="action" value="resolve">Отметить обработанным</button>
-                {% else %}
-                    <button type="submit" class="primary" name="action" value="resolve">Отметить обработанным</button>
-                {% endif %}
-            </div>
-        </form>
-    </section>
-{% endif %}
+            <section class="surface">
+                <form method="post" class="form-stack">
+                    {% csrf_token %}
+                    {{ form.non_field_errors }}
+                    {% include 'crm/fields.html' %}
+                    {% if can_close %}
+                        <p class="muted">Закрытие слота снимает резерв или отменяет подтверждённую бронь. Клиент увидит обновление в «Моих занятиях».</p>
+                    {% endif %}
+                    <div class="actions">
+                        {% if can_close %}
+                            <button type="submit" class="primary" name="action" value="close">Закрыть слот</button>
+                            <button type="submit" class="secondary" name="action" value="resolve">Отметить обработанным</button>
+                        {% else %}
+                            <button type="submit" class="primary" name="action" value="resolve">Отметить обработанным</button>
+                        {% endif %}
+                    </div>
+                </form>
+            </section>
+        {% elif item.status == 'resolved' %}
+            <form method="post">
+                {% csrf_token %}
+                <button type="submit" class="secondary" name="action" value="reopen">Отметить необработанным</button>
+            </form>
+        {% endif %}
+    </div>
+    {% if can_edit %}
+        <details class="slot-editor" id="slot-editor"{% if open_editor %} open{% endif %}>
+            <summary class="secondary">Изменить слот</summary>
+            <form method="post" class="surface form-stack" aria-label="Изменить слот" novalidate>
+                {% csrf_token %}
+                {{ slot_form.non_field_errors }}
+                {% include 'crm/fields.html' with form=slot_form %}
+                <div><button class="primary" type="submit" name="action" value="save_slot">Сохранить слот</button></div>
+            </form>
+        </details>
+    {% endif %}
+</div>
 {% endblock %}
