@@ -1,0 +1,19 @@
+{% extends 'crm/base.html' %}
+{% load identity %}
+{% block title %}{{ title }}{% endblock %}
+{% block profile_nav %}{% if personal %}aria-current="page"{% endif %}{% endblock %}
+{% block users_nav %}{% if instructor %}aria-current="page"{% endif %}{% endblock %}
+{% block clients_nav %}{% if not personal and not instructor %}aria-current="page"{% endif %}{% endblock %}
+{% block content %}
+<a class="back" href="{{ back_url }}">{% if personal %}К моему профилю{% elif instructor %}К пользователям{% else %}К карточке клиента{% endif %}</a>
+<div class="page-head"><div><h1>{{ title }}</h1><p class="muted">{{ profile.full_name|person_name }}</p></div></div>
+<section class="surface narrow">
+    <form method="post" class="form-stack" novalidate>
+        {% csrf_token %}
+        {{ form.non_field_errors }}
+        {% include 'crm/fields.html' %}
+        <p class="muted">Фамилия, имя и телефон также используются для входа в CRM.</p>
+        <div><button class="primary" type="submit">Сохранить данные</button></div>
+    </form>
+</section>
+{% endblock %}

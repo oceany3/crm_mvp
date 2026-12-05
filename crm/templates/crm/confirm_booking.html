@@ -1,4 +1,5 @@
 {% extends 'crm/base.html' %}
+{% load identity %}
 {% block title %}Подтверждение записи{% endblock %}
 {% block schedule_nav %}aria-current="page"{% endblock %}
 {% block content %}
@@ -6,7 +7,7 @@
 <div class="page-head"><h1>Подтверждение записи</h1></div>
 <section class="surface narrow details booking-overview" aria-label="Данные записи">
     <dl class="booking-facts">
-        <div class="booking-customer"><dt>Клиент</dt><dd>{{ client.full_name }}</dd></div>
+        <div class="booking-customer"><dt>Клиент</dt><dd>{{ client.full_name|person_name }}</dd></div>
         <div class="booking-when"><dt>Дата и время</dt><dd>{{ slot.starts_at|date:'j E Y' }}, {{ slot.starts_at|time:'H:i' }}–{{ slot.ends_at|time:'H:i' }}</dd></div>
         <div><dt>Инструктор</dt><dd>{{ slot.instructor }}</dd></div>
         <div><dt>Услуга</dt><dd>{{ slot.service }}</dd></div>

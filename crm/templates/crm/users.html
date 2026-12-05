@@ -9,15 +9,33 @@
 </div>
 <section class="surface table-scroll">
     <table class="responsive-table" role="table">
-        <thead><tr><th scope="col">ФИО</th><th scope="col">Телефон</th><th scope="col">Роль</th><th scope="col">Вход</th><th scope="col">Действие</th></tr></thead>
+        <thead><tr><th scope="col">Фамилия и имя</th><th scope="col">Телефон</th><th scope="col">Роль</th><th scope="col">Вход</th><th scope="col">Действие</th></tr></thead>
         <tbody>
             {% for account in accounts %}
                 <tr>
-                    <td data-label="ФИО"><strong>{{ account.full_name }}</strong></td>
+                    <td data-label="Фамилия и имя"><strong>{{ account.full_name|person_name }}</strong></td>
                     <td data-label="Телефон" class="numeric">{{ account.phone|phone_display }}</td>
                     <td data-label="Роль">{{ account.get_role_display }}</td>
                     <td data-label="Вход"><span class="status {% if account.is_active %}available{% else %}unavailable{% endif %}">{% if account.is_active %}Разрешён{% else %}Отключён{% endif %}</span></td>
-                    <td{% if account.role != 'admin' %} data-label="Действие"{% else %} class="empty-action"{% endif %}>{% if account.role != 'admin' %}<a class="secondary compact" href="{% url 'edit_user_access' account_id=account.pk %}">Изменить доступ</a>{% endif %}</td>
+                    <td{% if account.role != 'admin' %} data-label="Действие"{% else %} class="empty-action"{% endif %}>
+                        {% if account.role != 'admin' %}<div class="actions">
+                            {% if account.role == 'instructor' and account.instructor_profile %}
+                                <a class="secondary compact" href="{% url 'edit_instructor_contacts' instructor_id=account.instructor_profile.pk %}">Изменить карточку</a>
+                            {% elif account.role == 'client' and account.client_profile %}
+                                <a class="secondary compact" href="{% url 'edit_client_contacts' client_id=account.client_profile.pk %}">Изменить карточку</a>
+                            {% endif %}
+                            <a class="secondary compact" href="{% url 'edit_user_access' account_id=account.pk %}">Изменить доступ</a>
+                        </div>{% endif %}
+                    </td>
+                </tr>
+            {% endfor %}
+            {% for instructor in unlinked_instructors %}
+                <tr>
+                    <td data-label="Фамилия и имя"><strong>{{ instructor.full_name|person_name }}</strong></td>
+                    <td data-label="Телефон">{{ instructor.phone|phone_display|default:'—' }}</td>
+                    <td data-label="Роль">Инструктор</td>
+                    <td data-label="Вход">Учётная запись не создана</td>
+                    <td data-label="Действие"><a class="secondary compact" href="{% url 'edit_instructor_contacts' instructor_id=instructor.pk %}">Изменить карточку</a></td>
                 </tr>
             {% endfor %}
         </tbody>

@@ -82,6 +82,8 @@
     border-color: transparent;
 }
 .record-profile .record-book:hover { background: #b5efff; }
+.record-contact-actions { margin-top: .95rem; }
+.record-contact-actions .record-book { margin-top: 0; }
 .record-profile .record-book:focus-visible { outline-color: white; }
 .record-book .icon { width: 1.08rem; height: 1.08rem; }
 .record-card-history .card-history-field dd { grid-template-columns: minmax(0,1fr); }

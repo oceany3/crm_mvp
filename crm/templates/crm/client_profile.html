@@ -8,9 +8,12 @@
 <section class="record-profile client-profile-panel" aria-labelledby="profile-name">
     {% include 'crm/profile_art.html' %}
     <div class="record-profile-info">
-        <h2 id="profile-name">{{ client.full_name }}</h2>
+        <h2 id="profile-name">{{ client.full_name|person_name }}</h2>
         <p class="profile-phone numeric">Телефон · {{ client.phone|phone_display }}</p>
-        <a class="primary profile-return" href="{% url 'portal' %}">Перейти к моим занятиям</a>
+        <div class="actions">
+            <a class="primary" href="{% url 'edit_my_profile' %}">Изменить профиль</a>
+            <a class="secondary" href="{% url 'portal' %}">Мои занятия</a>
+        </div>
     </div>
 </section>
 {% endblock %}

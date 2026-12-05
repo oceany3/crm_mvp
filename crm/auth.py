@@ -5,14 +5,14 @@ from django.contrib.auth.views import redirect_to_login
 from django.core.exceptions import PermissionDenied
 from django.urls import reverse
 
-from .identity import normalize_name
+from .identity import matches_stored_name
 from .models import Account
 
 
 class PhoneBackend(BaseBackend):
     def authenticate(self, request, full_name, phone):
         account = Account.objects.filter(phone=phone, is_active=True).first()
-        if account and normalize_name(account.full_name).casefold() == normalize_name(full_name).casefold():
+        if account and matches_stored_name(account.full_name, full_name):
             return account
         return None
 
@@ -20,13 +20,13 @@ class PhoneBackend(BaseBackend):
         return Account.objects.filter(pk=user_id, is_active=True).first()
 
 
-def role_required(role):
+def role_required(*roles):
     def decorate(view):
         @wraps(view)
         def checked(request, *args, **kwargs):
             if not request.user.is_authenticated:
                 return redirect_to_login(request.get_full_path(), reverse("login"))
-            if request.user.role != role:
+            if request.user.role not in roles:
                 raise PermissionDenied
             return view(request, *args, **kwargs)
 

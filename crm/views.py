@@ -7,12 +7,11 @@ from django.db import IntegrityError, transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.utils.crypto import constant_time_compare
-from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.text import normalize_newlines
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST, require_http_methods
 
-from .accounts import create_account
+from .accounts import PHONE_CONFLICT, create_account
 from .auth import administrator_required, client_required, current_client, instructor_required
 from .bookings import create_booking
 from .calendar_page import calendar_page, parse_month
@@ -20,13 +19,21 @@ from .forms import (
     DUPLICATE_PHONE, CalendarForm, ClientForm, ClientNotesForm, LoginForm, RegistrationForm, SlotForm,
     normalize_phone,
 )
-from .models import Account, Booking, Client, ClientCardChange, Slot, clean_name
-from .scheduling import slot_version, validate_schedule
+from .models import Account, Booking, Client, ClientCardChange, Instructor, Slot, clean_name
+from .scheduling import slot_version
+from .slot_editing import require_editable_slot, save_slot_form, slot_initial
 
 
 WORKSPACES = {
-    Account.Role.ADMIN: "clients", Account.Role.INSTRUCTOR: "my_schedule", Account.Role.CLIENT: "portal",
+    Account.Role.CLIENT: "portal_calendar", Account.Role.ADMIN: "schedule", Account.Role.INSTRUCTOR: "my_schedule",
+    Account.Role.MANAGER: "analytics",
 }
+
+
+@never_cache
+@require_GET
+def home(request):
+    return redirect(WORKSPACES.get(getattr(request.user, "role", None), "login"))
 
 
 @never_cache
@@ -36,22 +43,19 @@ def sign_in(request):
         return redirect(WORKSPACES[request.user.role])
     source = request.POST if request.method == "POST" else request.GET
     form = LoginForm(request.POST if request.method == "POST" else None)
-    next_page = source.get("next", "")
-    requested_role = source.get("role", "")
-    role = requested_role if requested_role in WORKSPACES else ""
+    requested_role = source.get("role", Account.Role.CLIENT)
+    role = requested_role if requested_role in WORKSPACES else Account.Role.CLIENT
     if form.is_valid():
         account = authenticate(request, **form.cleaned_data)
         if account is None:
-            form.add_error(None, "Проверьте ФИО и телефон.")
-        elif role and role != account.role:
+            form.add_error(None, "Проверьте фамилию, имя и телефон.")
+        elif role != account.role:
             form.add_error(None, "Выберите роль, которая указана в вашей учётной записи.")
         else:
             login(request, account)
-            if url_has_allowed_host_and_scheme(next_page, {request.get_host()}, request.is_secure()):
-                return redirect(next_page)
             return redirect(WORKSPACES[account.role])
     return render(request, "crm/login.html", {
-        "form": form, "next_page": next_page, "login_role": role, "roles": Account.Role.choices,
+        "form": form, "login_role": role, "roles": [(item.value, item.label) for item in WORKSPACES],
     })
 
 
@@ -69,7 +73,7 @@ def register(request):
         else:
             login(request, account)
             messages.success(request, "Учётная запись клиента создана.")
-            return redirect("portal")
+            return redirect(WORKSPACES[account.role])
     return render(request, "crm/register.html", {"form": form})
 
 
@@ -89,7 +93,8 @@ def clients(request):
         if re.fullmatch(r"\+?[0-9()\s-]+", query) and re.search(r"[0-9]", query):
             rows = rows.filter(phone__contains=normalize_phone(query).lstrip("+"))
         else:
-            rows = rows.filter(name_for_search__contains=query.casefold())
+            for part in query.casefold().split():
+                rows = rows.filter(name_for_search__contains=part)
     return render(request, "crm/clients.html", {"clients": rows, "query": query})
 
 
@@ -103,7 +108,13 @@ def new_client(request):
     form = ClientForm(request.POST if request.method == "POST" else None, initial=initial)
     if form.is_valid():
         try:
-            client = form.save()
+            with transaction.atomic():
+                phone = form.cleaned_data["phone"]
+                if Account.objects.filter(phone=phone).exists() or Instructor.objects.filter(phone=phone).exists():
+                    raise ValidationError(PHONE_CONFLICT)
+                client = form.save()
+        except ValidationError as error:
+            form.add_error("phone", error)
         except IntegrityError:
             if not Client.objects.filter(phone=form.cleaned_data["phone"]).exists():
                 raise
@@ -222,49 +233,27 @@ def manage_slot(request, slot_id=None):
     if request.method == "POST":
         with transaction.atomic():
             slot = selected_slot(slot_id) if slot_id else Slot()
-            if slot_id and slot.allocation:
-                messages.error(request, slot_edit_error(slot))
-                return redirect("schedule")
             form = SlotForm(request.POST)
-            if form.is_valid():
-                data = form.cleaned_data
-                version = slot_version(slot) if slot_id else ""
-                if slot_id and not constant_time_compare(data["slot_version"], version):
-                    messages.error(request, "Слот уже изменён. Откройте его заново и проверьте данные.")
-                    return redirect("schedule")
-                for field in ["instructor", "starts_at", "duration_minutes", "service", "blocked"]:
-                    setattr(slot, field, data[field])
-                other_slots = Slot.objects.filter(instructor=slot.instructor).exclude(pk=slot.pk)
-                try:
-                    validate_schedule([*other_slots, slot])
-                except ValidationError as error:
-                    form.add_error("start_time", error)
-                else:
-                    slot.save()
-        if form.is_valid():
+            try:
+                saved = save_slot_form(form, slot)
+            except ValidationError as error:
+                messages.error(request, error.messages[0])
+                return redirect("schedule")
+        if saved:
             messages.success(request, "Изменения слота сохранены." if slot_id else "Слот создан.")
             return redirect("schedule")
     else:
         initial = {"instructor": request.GET.get("instructor"), "day": request.GET.get("day")}
         if slot_id:
             slot = selected_slot(slot_id)
-            if slot.allocation:
-                messages.error(request, slot_edit_error(slot))
+            try:
+                require_editable_slot(slot)
+            except ValidationError as error:
+                messages.error(request, error.messages[0])
                 return redirect("schedule")
-            start = timezone.localtime(slot.starts_at)
-            initial = {
-                "instructor": slot.instructor, "day": start.date(), "start_time": start.time(),
-                "duration_minutes": slot.duration_minutes, "service": slot.service, "blocked": slot.blocked,
-                "slot_version": slot_version(slot),
-            }
+            initial = slot_initial(slot)
         form = SlotForm(initial=initial)
     return render(request, "crm/slot_form.html", {"form": form, "editing": slot_id is not None})
-
-
-def slot_edit_error(slot):
-    if slot.availability == Slot.Availability.HELD:
-        return "Слот в резерве и пока недоступен для изменения."
-    return "Занятый слот нельзя изменить."
 
 
 SLOT_UNAVAILABLE = "Слот уже недоступен. Выберите другое время."

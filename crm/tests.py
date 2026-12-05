@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta
+from datetime import datetime, time, timedelta
 from io import StringIO
 from unittest.mock import patch
 
@@ -14,6 +14,11 @@ from .models import Account, Booking, BookingChange, Client, Instructor, Slot
 from .scheduling import slot_version
 
 
+def upcoming_morning():
+    day = timezone.localdate() + timedelta(days=2)
+    return timezone.make_aware(datetime.combine(day, time(11)))
+
+
 class PhoneBookingTests(TestCase):
     @classmethod
     def setUpTestData(cls):
@@ -22,7 +27,7 @@ class PhoneBookingTests(TestCase):
         )
         cls.customer = Client.objects.create(full_name="Мария Тестова", phone="+70000000102")
         cls.instructor = Instructor.objects.create(full_name="Илья Тестов")
-        starts_at = timezone.make_aware(datetime(2026, 12, 5, 11))
+        starts_at = upcoming_morning()
         cls.slot = Slot.objects.create(
             instructor=cls.instructor, starts_at=starts_at, duration_minutes=60,
             service="Индивидуальное занятие",
@@ -34,15 +39,17 @@ class PhoneBookingTests(TestCase):
 
     def log_in(self, browser=None):
         browser = browser or self.client
-        return browser.post(reverse("login"), {"full_name": "анна  тестова", "phone": "+7 (000) 000-01-01"})
+        return browser.post(reverse("login"), {
+            "role": Account.Role.ADMIN, "full_name": "анна  тестова", "phone": "+7 (000) 000-01-01",
+        })
 
     def confirm_url(self, customer=None, slot=None):
         return reverse("confirm_booking", args=[(customer or self.customer).pk, (slot or self.slot).pk])
 
     def test_login_and_search_by_russian_name_or_normalized_phone(self):
         rejected = self.client.post(reverse("login"), {"full_name": "Ошибочное имя", "phone": self.admin.phone})
-        self.assertContains(rejected, "Проверьте ФИО и телефон.")
-        self.assertRedirects(self.log_in(), reverse("clients"))
+        self.assertContains(rejected, "Проверьте фамилию, имя и телефон.")
+        self.assertRedirects(self.log_in(), reverse("schedule"))
         for query in ["мария", "8 (000) 000-01-02"]:
             response = self.client.get(reverse("clients"), {"q": query})
             self.assertContains(response, self.customer.full_name)
@@ -52,11 +59,12 @@ class PhoneBookingTests(TestCase):
     def test_existing_client_booking_is_visible_in_card_and_calendar(self):
         self.log_in()
         schedule_url = reverse("booking_schedule", args=[self.customer.pk])
-        response = self.client.get(schedule_url, {"day": "2026-12-05", "instructor": self.instructor.pk})
+        day = timezone.localdate(self.slot.starts_at)
+        response = self.client.get(schedule_url, {"day": day, "instructor": self.instructor.pk})
         self.assertContains(response, "Свободен", count=2)
         self.assertContains(response, "11:00–12:00")
         self.assertContains(response, self.instructor.full_name)
-        self.assertContains(self.client.get(schedule_url, {"day": "2026-12-06"}), "Слоты по выбранным условиям не найдены.")
+        self.assertContains(self.client.get(schedule_url, {"day": day + timedelta(days=1)}), "Слоты по выбранным условиям не найдены.")
         self.assertContains(self.client.get(self.confirm_url()), "Подтвердить запись")
         self.assertFalse(Booking.objects.exists())
 
@@ -78,7 +86,7 @@ class PhoneBookingTests(TestCase):
         self.assertContains(response, "Карточка клиента создана.")
         self.assertContains(response, "Рост 170 см")
         self.assertContains(response, "Размер уточнить на месте")
-        self.assertContains(response, "Звонок")
+        self.assertNotContains(response, "Звонок")
         customer = Client.objects.get(phone="+70000000103")
         response = self.client.post(self.confirm_url(customer), {"slot_version": slot_version(self.slot)}, follow=True)
         self.assertContains(response, "Подтверждена")
@@ -137,14 +145,15 @@ class PhoneBookingTests(TestCase):
 class DemoDataTests(TestCase):
     def test_repeated_seed_keeps_edits_and_bookings(self):
         call_command("seed_demo", stdout=StringIO())
-        client = Client.objects.get()
+        client = Client.objects.get(phone="+70000000002")
         client.full_name = "Изменённое имя"
         client.phone = "+70000000899"
         client.save()
-        booking = Booking.objects.create(
-            client=client, slot=Slot.objects.first(), created_by=Account.objects.get(role=Account.Role.ADMIN),
-        )
+        seeded_ids = set(Booking.objects.values_list("pk", flat=True))
         instructor = Instructor.objects.get(phone="+70000000005")
+        booking = Booking.objects.create(
+            client=client, slot=Slot.objects.filter(instructor=instructor).earliest("starts_at"), created_by=Account.objects.get(role=Account.Role.ADMIN),
+        )
         self.assertEqual(instructor.account.role, Account.Role.INSTRUCTOR)
         self.assertEqual(instructor.phone, instructor.account.phone)
         Account.objects.filter(pk=instructor.account_id).update(is_active=False)
@@ -154,9 +163,9 @@ class DemoDataTests(TestCase):
         client.refresh_from_db()
         self.assertEqual(client.full_name, "Изменённое имя")
         self.assertEqual(client.phone, "+70000000899")
-        self.assertEqual(Client.objects.count(), 1)
+        self.assertEqual(Client.objects.count(), 2)
         self.assertEqual(Slot.objects.count(), len(demo_data.SLOTS))
-        self.assertEqual(Booking.objects.get().pk, booking.pk)
+        self.assertSetEqual(set(Booking.objects.values_list("pk", flat=True)), seeded_ids | {booking.pk})
         self.assertEqual(Account.objects.filter(role=Account.Role.INSTRUCTOR).count(), 1 + len(demo_data.EXTRA_INSTRUCTORS))
         self.assertFalse(Account.objects.get(pk=instructor.account_id).is_active)
 
@@ -188,8 +197,8 @@ class ScheduleAndRolesTests(TestCase):
 
     def slot_fields(self, time, instructor=None):
         return {
-            "instructor": (instructor or self.instructor).pk, "day": "2026-12-05", "start_time": time,
-            "duration_minutes": 60, "service": "Индивидуальное занятие",
+            "instructor": (instructor or self.instructor).pk, "day": upcoming_morning().date(), "start_time": time,
+            "duration_minutes": 60, "service": Slot.Service.SKI,
         }
 
     def test_create_and_edit_slots_rejects_overlap_and_updates_booking_calendar(self):
@@ -208,6 +217,14 @@ class ScheduleAndRolesTests(TestCase):
         self.assertContains(self.client.get(schedule), reverse("confirm_booking", args=[self.customer.pk, slot.pk]))
         self.assertContains(self.client.post(edit_url, data, follow=True), "Слот уже изменён.")
         self.assertEqual(Slot.objects.count(), 2)
+
+    def test_slot_service_must_be_one_of_the_three_disciplines(self):
+        url = reverse("new_slot")
+        form = self.client.get(url).context["form"]
+        self.assertEqual([value for value, label in form.fields["service"].choices if value], Slot.Service.values)
+        response = self.client.post(url, dict(self.slot_fields("11:00"), service="Другая услуга"))
+        self.assertIn("service", response.context["form"].errors)
+        self.assertFalse(Slot.objects.exists())
 
     def test_rest_rejects_29_and_accepts_30_minutes(self):
         self.create_slot("09:00")
@@ -278,7 +295,7 @@ class ScheduleAndRolesTests(TestCase):
 
         browser = Browser()
         response = browser.post(reverse("login"), {
-            "full_name": self.instructor.full_name, "phone": self.instructor.phone,
+            "role": Account.Role.INSTRUCTOR, "full_name": self.instructor.full_name, "phone": self.instructor.phone,
         })
         self.assertRedirects(response, reverse("my_schedule"))
         own = browser.get(reverse("my_schedule"), {"instructor": self.other_instructor.pk})
@@ -307,7 +324,7 @@ class ScheduleAndRolesTests(TestCase):
         self.assertEqual(browser.get(reverse("my_schedule")).status_code, 302)
         self.assertContains(browser.post(reverse("login"), {
             "full_name": self.instructor.full_name, "phone": self.instructor.phone,
-        }), "Проверьте ФИО и телефон.")
+        }), "Проверьте фамилию, имя и телефон.")
         self.assertEqual(Slot.objects.get().instructor, self.instructor)
 
 
@@ -319,7 +336,7 @@ class PortalAndBookingChangesTests(TestCase):
         cls.customer = Client.objects.create(full_name="Дарья Тестова", phone="+70000000301", comment="Внутренний комментарий")
         cls.instructor = Instructor.objects.create(full_name="Кирилл Тестов")
         cls.slot = Slot.objects.create(
-            starts_at=timezone.make_aware(datetime(2026, 12, 5, 11)), duration_minutes=60,
+            starts_at=upcoming_morning(), duration_minutes=60,
             service="Индивидуальное занятие", instructor=cls.instructor,
         )
         cls.target = Slot.objects.create(
@@ -345,7 +362,7 @@ class PortalAndBookingChangesTests(TestCase):
         wrong = self.register(full_name="Другое имя")
         self.assertContains(wrong, "Проверьте имя и телефон клиента")
         self.assertEqual(Account.objects.count(), 1)
-        self.assertRedirects(self.register(role="admin"), reverse("portal"))
+        self.assertRedirects(self.register(role="admin"), reverse("portal_calendar"))
         self.customer.refresh_from_db()
         self.assertEqual(self.customer.account.role, Account.Role.CLIENT)
         self.assertEqual(self.customer.comment, "Внутренний комментарий")
@@ -356,11 +373,11 @@ class PortalAndBookingChangesTests(TestCase):
 
     def test_new_registration_creates_card_and_existing_client_can_sign_in(self):
         name, phone = "Новый Клиент", "+70000000302"
-        self.assertRedirects(self.register(full_name=name, phone=phone), reverse("portal"))
+        self.assertRedirects(self.register(full_name=name, phone=phone), reverse("portal_calendar"))
         account = Account.objects.get(phone=phone)
         self.assertEqual(Client.objects.get(phone=phone).account_id, account.pk)
         self.assertRedirects(
-            Browser().post(reverse("login"), {"full_name": name, "phone": phone}), reverse("portal"),
+            Browser().post(reverse("login"), {"full_name": name, "phone": phone}), reverse("portal_calendar"),
         )
 
     def test_profile_shows_only_the_signed_in_clients_contact_details(self):
@@ -380,6 +397,25 @@ class PortalAndBookingChangesTests(TestCase):
         self.client.force_login(self.admin)
         self.assertEqual(self.client.get(profile_url).status_code, 403)
 
+    def test_root_and_login_open_the_calendar_for_the_selected_role(self):
+        home, entrance = reverse("home"), reverse("login")
+        self.assertRedirects(self.client.get(home), entrance)
+        self.assertEqual(self.client.get(entrance).context["login_role"], Account.Role.CLIENT)
+        self.register()
+        self.assertRedirects(self.client.get(home), reverse("portal_calendar"))
+        self.client.logout()
+        for person, role, wrong_page, calendar in (
+            (self.customer, Account.Role.CLIENT, "clients", "portal_calendar"),
+            (self.admin, Account.Role.ADMIN, "client_profile", "schedule"),
+        ):
+            browser = Browser()
+            response = browser.post(entrance, {
+                "full_name": person.full_name, "phone": person.phone, "role": role, "next": reverse(wrong_page),
+            })
+            self.assertRedirects(response, reverse(calendar))
+            self.assertRedirects(browser.get(home), reverse(calendar))
+            self.assertEqual(browser.get(reverse(wrong_page)).status_code, 403)
+
     def test_next_lesson_follows_confirmed_upcoming_bookings(self):
         self.register()
         first = self.existing_booking()
@@ -397,7 +433,8 @@ class PortalAndBookingChangesTests(TestCase):
         self.register()
         self.assertContains(self.client.get(reverse("portal_calendar")), "Кирилл Тестов")
         response = self.reserve(follow=True)
-        self.assertContains(response, "Слот в резерве до")
+        self.assertContains(response, "Подтвердите запись.")
+        self.assertNotContains(response, "по московскому времени")
         hold = Booking.objects.get()
         hold_url = reverse("confirm_hold", args=[hold.pk])
         self.assertAlmostEqual(hold.expires_at - hold.created_at, timedelta(minutes=10), delta=timedelta(seconds=1))
@@ -417,6 +454,62 @@ class PortalAndBookingChangesTests(TestCase):
         self.assertIsNone(hold.expires_at)
         self.assertEqual(Booking.objects.count(), 1)
 
+    def test_booking_closes_at_the_start_for_both_roles_and_transfers(self):
+        self.register()
+        admin = Browser()
+        admin.force_login(self.admin)
+        source = Booking.objects.create(client=self.customer, slot=self.target, created_by=self.admin)
+        day = {"day": timezone.localdate(self.slot.starts_at)}
+        reserve_url = reverse("reserve", args=[self.slot.pk])
+        admin_url = reverse("confirm_booking", args=[self.customer.pk, self.slot.pk])
+        move_url = reverse("confirm_transfer", args=[source.pk, self.slot.pk])
+        data = {"slot_version": self.slot.version, "reason": "Проверка времени"}
+        with patch("django.utils.timezone.now", return_value=self.slot.starts_at - timedelta(seconds=1)):
+            self.assertContains(admin.get(admin_url), "Подтвердить запись")
+            self.assertContains(self.client.get(move_url), "Подтвердить перенос")
+        for moment in (self.slot.starts_at, self.slot.ends_at + timedelta(days=1)):
+            with self.subTest(moment=moment), patch("django.utils.timezone.now", return_value=moment):
+                calendar = self.client.get(reverse("portal_calendar"), day)
+                self.assertContains(calendar, "Запись закрыта")
+                self.assertContains(calendar, "свободных мест 0")
+                self.assertNotContains(calendar, reserve_url)
+                admin_calendar = admin.get(reverse("booking_schedule", args=[self.customer.pk]), day)
+                self.assertNotContains(admin_calendar, admin_url)
+                self.assertContains(admin.get(admin_url, follow=True), "Слот уже недоступен.")
+                self.assertContains(admin.post(admin_url, data, follow=True), "Слот уже недоступен.")
+                self.assertContains(self.client.post(reserve_url, data, follow=True), "Слот уже недоступен.")
+                for browser in (self.client, admin):
+                    self.assertContains(browser.post(move_url, data), "Слот уже недоступен.")
+                self.assertEqual(Booking.objects.count(), 1)
+                source.refresh_from_db()
+                self.assertEqual(source.status, Booking.Status.CONFIRMED)
+                self.assertFalse(source.changes.exists())
+
+    def test_reservation_expires_at_start_including_holds_from_older_versions(self):
+        self.register()
+        with patch("django.utils.timezone.now", return_value=self.slot.starts_at - timedelta(minutes=2)):
+            self.reserve()
+        hold = Booking.objects.get()
+        self.assertEqual(hold.expires_at, self.slot.starts_at)
+        hold_url = reverse("confirm_hold", args=[hold.pk])
+        # Older versions could issue ten-minute holds even two minutes before start.
+        Booking.objects.filter(pk=hold.pk).update(expires_at=self.slot.starts_at + timedelta(minutes=8))
+        with patch("django.utils.timezone.now", return_value=self.slot.starts_at):
+            self.assertNotContains(self.client.get(reverse("portal")), hold_url)
+            self.assertContains(self.client.get(hold_url, follow=True), "Резерв больше не действует")
+            self.assertContains(self.client.post(hold_url, follow=True), "Резерв больше не действует")
+            self.assertFalse(Booking.objects.active_at(self.slot.starts_at).exists())
+            admin = Browser()
+            admin.force_login(self.admin)
+            self.assertRedirects(admin.post(reverse("edit_slot", args=[self.slot.pk]), {
+                "instructor": self.instructor.pk, "day": timezone.localdate(self.slot.starts_at) + timedelta(days=1),
+                "start_time": "11:00", "duration_minutes": 60, "service": Slot.Service.SKI,
+                "slot_version": self.slot.version,
+            }), reverse("schedule"))
+            self.slot.refresh_from_db()
+            self.assertEqual(self.slot.availability, Slot.Availability.AVAILABLE)
+            self.assertContains(self.client.post(hold_url, follow=True), "Резерв больше не действует")
+
     @override_settings(CRM_HOLD_MINUTES=1)
     def test_expiry_makes_slot_available_without_cleanup_job(self):
         self.register()
@@ -428,7 +521,7 @@ class PortalAndBookingChangesTests(TestCase):
             self.assertContains(other.get(reverse("portal_calendar")), "Свободен", count=2)
             expired = self.client.post(reverse("confirm_hold", args=[hold.pk]), follow=True)
             self.assertContains(expired, "Резерв больше не действует.")
-            self.assertContains(self.reserve(other, follow=True), "Слот в резерве до")
+            self.assertContains(self.reserve(other, follow=True), "Подтвердите запись.")
         self.assertEqual(Booking.objects.get().client.phone, "+70000000302")
 
     def test_client_transfer_creates_new_booking_and_cancellation_releases_slot(self):
@@ -449,7 +542,7 @@ class PortalAndBookingChangesTests(TestCase):
         self.assertContains(self.client.post(cancellation, {"reason": "Изменились планы"}, follow=True), "Занятие отменено.")
         self.assertEqual(self.target.availability, Slot.Availability.AVAILABLE)
         self.assertContains(self.client.get(reverse("portal")), "Отменена")
-        self.assertContains(self.reserve(slot=self.target, follow=True), "Слот в резерве до")
+        self.assertContains(self.reserve(slot=self.target, follow=True), "Подтвердить запись")
 
     def test_failed_transfer_leaves_original_booking_when_target_unavailable_or_write_fails(self):
         self.register()
@@ -509,12 +602,12 @@ class PortalAndBookingChangesTests(TestCase):
         self.client.post(reverse("change_booking", args=[booking.pk, "cancel"]), {"initiator": "park"})
         edit = reverse("edit_slot", args=[self.slot.pk])
         self.assertRedirects(self.client.post(edit, {
-            "instructor": self.instructor.pk, "day": "2026-12-07", "start_time": "14:00",
-            "duration_minutes": 30, "service": "Другая услуга", "slot_version": self.slot.version,
+            "instructor": self.instructor.pk, "day": timezone.localdate(self.slot.starts_at) + timedelta(days=2), "start_time": "14:00",
+            "duration_minutes": 30, "service": Slot.Service.SNOWBOARD, "slot_version": self.slot.version,
         }), reverse("schedule"))
         result = self.client.get(reverse("booking_detail", args=[booking.pk]))
         self.assertContains(result, "11:00–12:00")
-        self.assertNotContains(result, "Другая услуга")
+        self.assertNotContains(result, Slot.Service.SNOWBOARD)
 
     def test_park_can_cancel_lesson_and_close_slot_in_same_operation(self):
         self.client.force_login(self.admin)

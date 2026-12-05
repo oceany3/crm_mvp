@@ -19,18 +19,17 @@
     </form>
     {% if clients %}
         <div class="table-scroll"><table class="responsive-table directory-table" role="table">
-            <thead><tr><th scope="col">ФИО</th><th scope="col">Телефон</th><th scope="col">Источник</th><th scope="col">Карточка создана</th></tr></thead>
+            <thead><tr><th scope="col">Фамилия и имя</th><th scope="col">Телефон</th><th scope="col">Карточка создана</th></tr></thead>
             <tbody>
                 {% for client in clients %}
                     <tr>
-                        <td data-label="ФИО">
+                        <td data-label="Фамилия и имя">
                             <a class="directory-name" href="{% url 'client_card' client_id=client.pk %}">
-                                <span class="directory-initial" aria-hidden="true">{{ client.full_name|first|upper }}</span>
-                                <span>{{ client.full_name }}</span>
+                                <span class="directory-initial" aria-hidden="true">{{ client.full_name|person_name|first|upper }}</span>
+                                <span>{{ client.full_name|person_name }}</span>
                             </a>
                         </td>
                         <td data-label="Телефон" class="numeric">{{ client.phone|phone_display }}</td>
-                        <td data-label="Источник">{{ client.source|default:'—' }}</td>
                         <td data-label="Карточка создана"><time datetime="{{ client.created_at|date:'c' }}">{{ client.created_at|date:'d.m.Y' }}</time></td>
                     </tr>
                 {% endfor %}

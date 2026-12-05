@@ -7,7 +7,7 @@
 <div class="page-head">
     <div>
         <h1>{% if account %}Изменить доступ{% else %}Новая учётная запись{% endif %}</h1>
-        {% if account %}<p class="muted">{{ account.full_name }} · {{ account.phone|phone_display }}</p>{% endif %}
+        {% if account %}<p class="muted">{{ account.full_name|person_name }} · {{ account.phone|phone_display }}</p>{% endif %}
     </div>
 </div>
 <section class="surface narrow">
@@ -17,7 +17,7 @@
         {% include 'crm/fields.html' %}
         {% if duplicate %}
             {% if duplicate.role != 'admin' %}
-                <a href="{% url 'edit_user_access' account_id=duplicate.pk %}">Открыть учётную запись {{ duplicate.full_name }}</a>
+                <a href="{% url 'edit_user_access' account_id=duplicate.pk %}">Открыть учётную запись {{ duplicate.full_name|person_name }}</a>
             {% else %}
                 <a href="{% url 'users' %}">К списку пользователей</a>
             {% endif %}

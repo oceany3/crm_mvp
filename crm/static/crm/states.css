@@ -16,7 +16,7 @@
     color: var(--confirmed-ink); background-color: var(--confirmed-bg);
 }
 .status.is-cancelled { color: var(--cancelled-ink); background-color: var(--cancelled-bg); }
-.status.is-booked, .status.is-blocked, .status.unavailable {
+.status.is-booked, .status.is-blocked, .status.is-started, .status.unavailable {
     color: var(--busy-ink); background-color: var(--busy-bg);
 }
 .status.is-available, .status.is-moved { color: var(--free-ink); background-color: var(--free-bg); }
@@ -49,4 +49,4 @@
 .legend-free { background: var(--free-bg); border-color: #78a8ce; }
 .legend-unavailable { background: var(--busy-bg); border-color: #a0a9b5; }
 .legend-empty { background: white; border-color: #aabace; }
-.slot-card.slot-booked { background: #f7f9fb; border-color: #cdd5de; }
+.slot-card.slot-booked, .slot-card.slot-started { background: #f7f9fb; border-color: #cdd5de; }

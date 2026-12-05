@@ -1,4 +1,5 @@
 {% extends 'crm/base.html' %}
+{% load identity %}
 {% block title %}Мои занятия{% endblock %}
 {% block portal_nav %}aria-current="page"{% endblock %}
 {% block content %}
@@ -6,7 +7,7 @@
     <div class="mountain-copy">
         <h1 id="lessons-title">Мои занятия</h1>
         {% if next_lesson %}
-            <p class="portal-upcoming">Ближайшее занятие · <a href="{% url 'booking_detail' booking_id=next_lesson.pk %}">{{ next_lesson.starts_at|date:'j E Y' }}, {{ next_lesson.starts_at|time:'H:i' }}</a> · {{ next_lesson.slot_snapshot.instructor }}</p>
+            <p class="portal-upcoming">Ближайшее занятие · <a href="{% url 'booking_detail' booking_id=next_lesson.pk %}">{{ next_lesson.starts_at|date:'j E Y' }}, {{ next_lesson.starts_at|time:'H:i' }}</a> · {{ next_lesson.slot_snapshot.instructor|person_name }}</p>
         {% else %}
             <p class="portal-upcoming">Предстоящих подтверждённых занятий пока нет.</p>
         {% endif %}
@@ -18,7 +19,7 @@
         <h2>Ожидают подтверждения</h2>
         <ul class="reserve-list">
         {% for booking in holds %}
-            <li><a href="{% url 'confirm_hold' booking_id=booking.pk %}">{{ booking.starts_at|date:'j E Y' }}, {{ booking.starts_at|time:'H:i' }}</a> · {{ booking.slot_snapshot.instructor }} · резерв до {{ booking.expires_at|time:'H:i:s' }}</li>
+            <li>{{ booking.starts_at|date:'j E Y' }}, {{ booking.starts_at|time:'H:i' }} · {{ booking.slot_snapshot.instructor|person_name }} · <a href="{% url 'confirm_hold' booking_id=booking.pk %}">Подтвердить запись</a></li>
         {% endfor %}
         </ul>
     </section>

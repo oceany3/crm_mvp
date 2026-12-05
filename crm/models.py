@@ -7,6 +7,7 @@ from django.db import models
 from django.db.models import Prefetch, Q
 from django.utils import timezone
 
+from .identity import name_without_patronymic
 from .scheduling import slot_version
 
 
@@ -17,6 +18,7 @@ def clean_name(value):
 class Account(AbstractBaseUser):
     class Role(models.TextChoices):
         ADMIN = "admin", "Администратор"
+        MANAGER = "manager", "Управляющий"
         INSTRUCTOR = "instructor", "Инструктор"
         CLIENT = "client", "Клиент"
 
@@ -60,29 +62,35 @@ class Instructor(models.Model):
     )
 
     def __str__(self):
-        return self.full_name
+        return name_without_patronymic(self.full_name)
 
 
 class SlotQuerySet(models.QuerySet):
     def with_availability(self, now):
         active = Booking.objects.active_at(now).select_related("client")
-        return self.select_related("instructor").prefetch_related(
+        return self.annotate(_availability_time=models.Value(now)).select_related("instructor").prefetch_related(
             Prefetch("bookings", queryset=active, to_attr="active_bookings"),
         )
 
 
 class Slot(models.Model):
+    class Service(models.TextChoices):
+        SKI = "Занятие по горным лыжам", "Занятие по горным лыжам"
+        SNOWBOARD = "Занятие по сноуборду", "Занятие по сноуборду"
+        MIXED = "Занятие по горным лыжам или сноуборду", "Занятие по горным лыжам или сноуборду"
+
     class Availability(models.TextChoices):
         AVAILABLE = "available", "Свободен"
         BOOKED = "booked", "Занят"
         HELD = "held", "В резерве"
         BLOCKED = "blocked", "Недоступен"
+        STARTED = "started", "Запись закрыта"
 
     id = models.UUIDField(primary_key=True, default=uuid4, editable=False)
     instructor = models.ForeignKey(Instructor, on_delete=models.PROTECT)
     starts_at = models.DateTimeField(db_index=True)
     duration_minutes = models.PositiveSmallIntegerField(validators=[MinValueValidator(1)])
-    service = models.CharField(max_length=150)
+    service = models.CharField(max_length=150, choices=Service.choices)
     blocked = models.BooleanField(default=False)
     objects = SlotQuerySet.as_manager()
 
@@ -115,12 +123,15 @@ class Slot(models.Model):
             return self.Availability.BOOKED
         if self.blocked:
             return self.Availability.BLOCKED
+        now = getattr(self, "_availability_time", None) or timezone.now()
+        if self.starts_at <= now:
+            return self.Availability.STARTED
         return self.Availability.AVAILABLE
 
 
 class BookingQuerySet(models.QuerySet):
     def active_at(self, now):
-        return self.filter(Q(status="confirmed") | Q(status="hold", expires_at__gt=now))
+        return self.filter(Q(status="confirmed") | Q(status="hold", expires_at__gt=now, slot__starts_at__gt=now))
 
 
 class Booking(models.Model):
@@ -141,6 +152,7 @@ class Booking(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     expires_at = models.DateTimeField(null=True, blank=True)
     attendance = models.CharField(max_length=12, choices=Attendance.choices, blank=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
     slot_snapshot = models.JSONField(default=dict, editable=False)
     objects = BookingQuerySet.as_manager()
 
@@ -162,6 +174,7 @@ class Booking(models.Model):
             self.slot_snapshot = {
                 "starts_at": slot.starts_at.isoformat(),
                 "duration_minutes": slot.duration_minutes,
+                "instructor_id": str(slot.instructor_id),
                 "instructor": slot.instructor.full_name,
                 "service": slot.service,
             }
@@ -175,6 +188,23 @@ class Booking(models.Model):
     def ends_at(self):
         return self.starts_at + timedelta(minutes=self.slot_snapshot["duration_minutes"])
 
+    @property
+    def can_change(self):
+        return self.status == self.Status.CONFIRMED and self.completed_at is None
+
+    def can_complete_at(self, now):
+        return self.can_change and self.attendance != self.Attendance.NO_SHOW and self.ends_at <= now
+
+    @property
+    def lesson_outcome(self):
+        if self.completed_at:
+            return "Проведено · Опоздание" if self.attendance == self.Attendance.LATE else "Проведено"
+        if self.attendance:
+            return self.get_attendance_display()
+        if self.status == self.Status.CONFIRMED and self.ends_at <= timezone.now():
+            return "Результат не отмечен"
+        return ""
+
 
 class BookingChange(models.Model):
     class Action(models.TextChoices):
@@ -182,6 +212,7 @@ class BookingChange(models.Model):
         MOVE = "move", "Перенос"
         NO_SHOW = "no_show", "Неявка"
         LATE = "late", "Опоздание"
+        COMPLETE = "complete", "Занятие проведено"
 
     class Initiator(models.TextChoices):
         CLIENT = "client", "Клиент"
@@ -196,6 +227,27 @@ class BookingChange(models.Model):
     initiator = models.CharField(max_length=12, choices=Initiator.choices, blank=True)
     late_cancellation = models.BooleanField(default=False)
     replacement = models.ForeignKey(Booking, on_delete=models.PROTECT, null=True, blank=True, related_name="+")
+
+
+class RentalDay(models.Model):
+    class Equipment(models.TextChoices):
+        SKIS = "skis", "Горные лыжи"
+        SNOWBOARD = "snowboard", "Сноуборд"
+        TUBE = "tube", "Тюбинг"
+
+    id = models.UUIDField(primary_key=True, default=uuid4, editable=False)
+    day = models.DateField("Дата", db_index=True)
+    instructor = models.ForeignKey(Instructor, on_delete=models.PROTECT, null=True, blank=True, verbose_name="Инструктор")
+    equipment = models.CharField("Вид снаряжения", max_length=12, choices=Equipment.choices)
+    capacity = models.PositiveIntegerField("Лимит выдач за день")
+    issued = models.PositiveIntegerField("Фактически выдано", default=0)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["day", "instructor", "equipment"], name="one_daily_rental_allocation"),
+            models.UniqueConstraint(fields=["day", "equipment"], condition=Q(instructor__isnull=True), name="one_daily_unassigned_rental"),
+            models.CheckConstraint(condition=Q(issued__lte=models.F("capacity")), name="issued_within_rental_capacity"),
+        ]
 
 
 class InstructorRequest(models.Model):
@@ -253,7 +305,11 @@ class ClientCardChange(models.Model):
 
     @property
     def field_changes(self):
-        return [
-            (Client._meta.get_field(name).verbose_name, values["before"], values["after"])
-            for name, values in self.changes.items()
-        ]
+        labels = {"full_name": "Фамилия и имя", "source": "Откуда клиент узнал о парке"}
+        result = []
+        for name, values in self.changes.items():
+            before, after = values["before"], values["after"]
+            if name == "full_name":
+                before, after = name_without_patronymic(before), name_without_patronymic(after)
+            result.append((labels.get(name, Client._meta.get_field(name).verbose_name), before, after))
+        return result

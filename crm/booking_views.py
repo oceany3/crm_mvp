@@ -9,7 +9,7 @@ from django.utils.crypto import constant_time_compare
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST, require_http_methods
 
-from .auth import client_required, current_client
+from .auth import administrator_required, client_required, current_client
 from .bookings import create_booking, record_change
 from .forms import BookingChangeForm
 from .models import Account, Booking, BookingChange, Slot
@@ -31,9 +31,7 @@ def portal(request):
         and booking.starts_at >= now
     )
     next_lesson = min(upcoming, key=lambda booking: booking.starts_at, default=None)
-    holds = client.bookings.filter(
-        status=Booking.Status.HOLD, expires_at__gt=now,
-    ).order_by("expires_at")
+    holds = client.bookings.active_at(now).filter(status=Booking.Status.HOLD).order_by("expires_at")
     return render(request, "crm/portal.html", {
         "bookings": bookings, "holds": holds, "next_lesson": next_lesson,
     })
@@ -75,24 +73,22 @@ def confirm_hold(request, booking_id):
     if request.method == "POST":
         with transaction.atomic():
             now = timezone.now()
-            booking = bookings.filter(pk=booking_id).first()
+            booking = bookings.active_at(now).filter(pk=booking_id).first()
             if booking and booking.status == Booking.Status.CONFIRMED:
                 return redirect("booking_detail", booking_id=booking.pk)
-            if booking and booking.status == Booking.Status.HOLD and booking.expires_at > now:
+            if booking:
                 booking.status = Booking.Status.CONFIRMED
                 booking.expires_at = None
                 booking.created_at = now
                 booking.save(update_fields=["status", "expires_at", "created_at"])
-            else:
-                booking = None
         if booking:
             messages.success(request, "Запись на занятие подтверждена.")
             return redirect("booking_detail", booking_id=booking.pk)
     else:
-        booking = bookings.filter(pk=booking_id).first()
+        booking = bookings.active_at(timezone.now()).filter(pk=booking_id).first()
         if booking and booking.status == Booking.Status.CONFIRMED:
             return redirect("booking_detail", booking_id=booking.pk)
-        if booking and booking.status == Booking.Status.HOLD and booking.expires_at > timezone.now():
+        if booking:
             return render(request, "crm/hold.html", {"booking": booking})
 
     messages.error(request, "Резерв больше не действует. Выберите свободный слот заново.")
@@ -116,8 +112,28 @@ def booking_detail(request, booking_id):
     return render(request, "crm/booking_detail.html", {
         "booking": booking,
         "changes": booking.changes.order_by("-created_at", "-pk"),
-        "can_change": booking.status == Booking.Status.CONFIRMED,
+        "can_change": booking.can_change,
+        "can_complete": booking.can_complete_at(timezone.now()) and request.user.role == Account.Role.ADMIN,
     })
+
+
+@never_cache
+@administrator_required
+@require_POST
+def complete_booking(request, booking_id):
+    with transaction.atomic():
+        booking = get_object_or_404(Booking, pk=booking_id)
+        now = timezone.now()
+        if booking.completed_at:
+            messages.info(request, "Проведение уже отмечено.")
+        elif booking.can_complete_at(now):
+            booking.completed_at = now
+            booking.save(update_fields=["completed_at"])
+            BookingChange.objects.create(booking=booking, actor=request.user, action=BookingChange.Action.COMPLETE)
+            messages.success(request, "Проведение занятия отмечено.")
+        else:
+            messages.error(request, "Проведение можно отметить после окончания подтверждённого занятия без отметки о неявке.")
+    return redirect("booking_detail", booking_id=booking_id)
 
 
 @never_cache
@@ -125,7 +141,7 @@ def booking_detail(request, booking_id):
 @require_GET
 def transfer_calendar(request, booking_id):
     booking = visible_booking(request, booking_id)
-    if booking.status != Booking.Status.CONFIRMED:
+    if not booking.can_change:
         messages.error(request, "Перенести можно подтверждённую бронь.")
         return redirect("booking_detail", booking_id=booking.pk)
     return render_schedule(request, client=booking.client, transfer=booking)
@@ -138,8 +154,8 @@ ACTION_TITLES = {
     BookingChange.Action.LATE: "Отметить опоздание",
 }
 ACTION_MESSAGES = {
-    BookingChange.Action.CANCEL: "Занятие отменено. Слот снова доступен.",
-    BookingChange.Action.MOVE: "Занятие перенесено. Исходный слот снова доступен.",
+    BookingChange.Action.CANCEL: "Занятие отменено.",
+    BookingChange.Action.MOVE: "Занятие перенесено.",
     BookingChange.Action.NO_SHOW: "Неявка отмечена.",
     BookingChange.Action.LATE: "Опоздание отмечено.",
 }
@@ -156,7 +172,7 @@ def change_booking(request, booking_id, action, slot_id=None):
     admin = request.user.role == Account.Role.ADMIN
     if not admin and action in (BookingChange.Action.LATE, BookingChange.Action.NO_SHOW):
         raise PermissionDenied
-    if booking.status != Booking.Status.CONFIRMED:
+    if not booking.can_change:
         messages.error(request, "Изменить можно подтверждённую бронь.")
         return redirect("booking_detail", booking_id=booking.pk)
 
@@ -171,7 +187,7 @@ def change_booking(request, booking_id, action, slot_id=None):
             with transaction.atomic():
                 now = timezone.now()
                 booking = visible_booking(request, booking_id)
-                if booking.status != Booking.Status.CONFIRMED:
+                if not booking.can_change:
                     raise ValidationError("Бронь уже изменена. Откройте её заново.")
                 replacement = None
                 if transferring:

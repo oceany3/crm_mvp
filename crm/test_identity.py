@@ -25,20 +25,19 @@ class IdentityValidationTests(SimpleTestCase):
                 field.clean(value)
 
     def test_names_support_compound_parts_and_unicode_letters(self):
-        field = FullNameField(minimum_parts=2)
+        field = FullNameField()
         self.assertEqual(field.clean("  Анна-Мария   О’Нил "), "Анна-Мария О’Нил")
-        self.assertEqual(field.clean("Иван Иванович Иванов"), "Иван Иванович Иванов")
-        self.assertEqual(field.clean("Joa\u0303o da Silva"), "João da Silva")
-        for value in ("Иван", "Иванов 123", "Анна_Мария Соколова", "Анна--Мария Соколова"):
+        self.assertEqual(field.clean("Joa\u0303o Silva"), "João Silva")
+        for value in ("Иван", "Иван Иванович Иванов", "Иванов 123", "Анна_Мария Соколова", "Анна--Мария Соколова"):
             with self.subTest(value=value), self.assertRaises(ValidationError):
                 field.clean(value)
 
-    def test_admin_forms_require_name_and_surname_while_self_registration_accepts_name(self):
+    def test_all_new_accounts_require_name_and_surname(self):
         data = {"full_name": "Анна", "phone": "+79191234567", "role": "instructor"}
-        with self.assertRaisesMessage(ValidationError, "Укажите имя и фамилию."):
+        with self.assertRaisesMessage(ValidationError, "Укажите фамилию и имя без отчества."):
             ClientForm().fields["full_name"].clean(data["full_name"])
         self.assertIn("full_name", AccountForm(data).errors)
-        self.assertTrue(RegistrationForm(data).is_valid())
+        self.assertIn("full_name", RegistrationForm(data).errors)
 
 
 class IdentityLoginTests(TestCase):
@@ -47,9 +46,9 @@ class IdentityLoginTests(TestCase):
             full_name="Старый Администратор 2", phone="+14155552671", role=Account.Role.ADMIN,
         )
         response = self.client.post(
-            reverse("login"), {"full_name": account.full_name, "phone": "+1 415 555 2671"},
+            reverse("login"), {"full_name": account.full_name, "phone": "+1 415 555 2671", "role": "admin"},
         )
-        self.assertRedirects(response, reverse("clients"))
+        self.assertRedirects(response, reverse("schedule"))
 
     def test_invalid_login_reports_errors_for_both_identity_fields(self):
         response = self.client.post(reverse("login"), {"full_name": "111", "phone": "+791912345678"})

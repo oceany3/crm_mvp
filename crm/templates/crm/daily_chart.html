@@ -1,0 +1,34 @@
+{% load l10n %}
+<div class="daily-chart daily-chart-{{ chart.kind }}">
+    <p class="daily-y-title">{{ chart.axis_title }}</p>
+    <div class="daily-layout">
+        <div class="daily-scale" aria-hidden="true" data-max="{{ chart.maximum|unlocalize }}">
+            {% for tick in chart.ticks %}
+                <span class="daily-scale-label" data-tick="{{ tick|unlocalize }}" style="bottom: calc(100% * {{ tick|unlocalize }} / {{ chart.maximum|unlocalize }})">{{ tick }}</span>
+            {% endfor %}
+        </div>
+        <div class="daily-scroll" tabindex="0" role="region" aria-label="{{ chart.title }}. Даты и количество">
+            <div class="daily-paper" style="--day-count: {{ chart.rows|length|unlocalize }}; --maximum: {{ chart.maximum|unlocalize }}">
+                <div class="daily-gridlines" aria-hidden="true">
+                    {% for tick in chart.ticks %}
+                        <span style="bottom: calc(100% * {{ tick|unlocalize }} / var(--maximum))"></span>
+                    {% endfor %}
+                </div>
+                <ol class="daily-columns" role="list">
+                    {% for label, value, detail in chart.rows %}
+                        <li class="daily-column" data-day="{{ label }}" data-count="{{ value|unlocalize }}" title="{{ label }} · {{ chart.axis_title }}: {{ detail }}">
+                            <span class="daily-sr">{{ label }}. {{ chart.axis_title }}: {{ detail }}.</span>
+                            <div class="daily-well" aria-hidden="true">
+                                <span class="daily-bar" style="--value: {{ value|unlocalize }}">
+                                    <b class="daily-value">{{ value }}</b>
+                                </span>
+                            </div>
+                            <span class="daily-date" aria-hidden="true">{{ label|slice:":5" }}<small>{{ label|slice:"6:" }}</small></span>
+                        </li>
+                    {% endfor %}
+                </ol>
+            </div>
+        </div>
+    </div>
+    <p class="daily-x-title">Дни</p>
+</div>

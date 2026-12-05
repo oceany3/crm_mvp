@@ -1,4 +1,5 @@
 {% extends 'crm/base.html' %}
+{% load identity %}
 {% block title %}{% if editing_client %}Заметки клиента{% else %}Новый клиент{% endif %}{% endblock %}
 {% block clients_nav %}aria-current="page"{% endblock %}
 {% block content %}
@@ -10,7 +11,7 @@
         {% csrf_token %}
         {{ form.non_field_errors }}
         {% include 'crm/fields.html' %}
-        {% if duplicate %}<a href="{% url 'client_card' client_id=duplicate.pk %}">Открыть карточку {{ duplicate.full_name }}</a>{% endif %}
+        {% if duplicate %}<a href="{% url 'client_card' client_id=duplicate.pk %}">Открыть карточку {{ duplicate.full_name|person_name }}</a>{% endif %}
         <div><button class="primary" type="submit">{% if editing_client %}Сохранить заметки{% else %}Сохранить карточку{% endif %}</button></div>
     </form>
 </section>
