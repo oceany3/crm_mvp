@@ -20,13 +20,13 @@ class PhoneBackend(BaseBackend):
         return Account.objects.filter(pk=user_id, is_active=True).first()
 
 
-def role_required(role):
+def role_required(*roles):
     def decorate(view):
         @wraps(view)
         def checked(request, *args, **kwargs):
             if not request.user.is_authenticated:
                 return redirect_to_login(request.get_full_path(), reverse("login"))
-            if request.user.role != role:
+            if request.user.role not in roles:
                 raise PermissionDenied
             return view(request, *args, **kwargs)
 

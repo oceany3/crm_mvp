@@ -253,8 +253,11 @@ td a:not(.secondary, .primary) { font-weight: 700; }
     .access-card .profile-art-map { height: 95%; width: 50%; left: auto; }
 }
 .login-panel .form-stack { padding: .94rem 0 0; }
-.login-roles { display: flex; flex-wrap: wrap; gap: .18rem; margin: 1.2rem 0 .25rem; padding: .25rem; background: var(--snow); border-radius: .65rem; }
-.login-roles a { justify-content: center; flex: 1 1 auto; }
+.login-roles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .18rem; margin: 1.2rem 0 .25rem; padding: .25rem; background: var(--snow); border-radius: .65rem; }
+@media (max-width: 22rem) {
+    .login-roles { grid-template-columns: minmax(0, 1fr); }
+}
+.login-roles a { justify-content: center; }
 .login-roles a {
     display: inline-flex; align-items: center; min-height: 2.5rem; padding: .32rem .55rem;
     border: 1px solid transparent; border-radius: .44rem; font-size: .9375rem;

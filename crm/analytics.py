@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from datetime import timedelta
 
 from django import forms
+from django.core.exceptions import PermissionDenied
 from django.db.models import Count, DateTimeField, Q
 from django.db.models.functions import Cast
 from django.shortcuts import render
@@ -11,8 +12,8 @@ from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET
 
-from .auth import administrator_required
-from .models import Booking, Instructor, Slot
+from .auth import role_required
+from .models import Account, Booking, Instructor, Slot
 
 
 CHART_TITLES = {
@@ -69,17 +70,26 @@ class SlotFigures:
         return percentage(self.booked, self.capacity)
 
 
-def build_report(start, end, instructor, now):
-    slots = Slot.objects.with_availability(now).filter(starts_at__date__range=(start, end)).order_by("starts_at")
-    instructors = Instructor.objects.order_by("full_name", "pk")
+def lesson_outcomes(start, end, instructor):
     # Cancellations and transfers keep the original lesson date and instructor, even if a freed slot is edited.
     outcomes = Booking.objects.annotate(lesson_start=Cast("slot_snapshot__starts_at", DateTimeField())).filter(
         lesson_start__date__range=(start, end)
     )
     if instructor:
+        outcomes = outcomes.filter(slot_snapshot__instructor_id=str(instructor.pk))
+    return outcomes.aggregate(
+        completed=Count("pk", filter=Q(completed_at__isnull=False)),
+        no_show=Count("pk", filter=Q(attendance=Booking.Attendance.NO_SHOW, status=Booking.Status.CONFIRMED)),
+        cancelled=Count("pk", filter=Q(status=Booking.Status.CANCELLED)),
+    )
+
+
+def build_report(start, end, instructor, now, *, include_outcomes=True):
+    slots = Slot.objects.with_availability(now).filter(starts_at__date__range=(start, end)).order_by("starts_at")
+    instructors = Instructor.objects.order_by("full_name", "pk")
+    if instructor:
         slots = slots.filter(instructor=instructor)
         instructors = instructors.filter(pk=instructor.pk)
-        outcomes = outcomes.filter(slot_snapshot__instructor_id=str(instructor.pk))
 
     total = SlotFigures()
     by_day = defaultdict(SlotFigures)
@@ -90,18 +100,16 @@ def build_report(start, end, instructor, now):
         for figures in (total, by_day[day], by_instructor[slot.instructor]):
             figures.add(slot, availability)
 
-    return {
+    data = {
         "start": start, "end": end,
         "slots": total,
         "by_day": sorted(by_day.items()),
         "by_instructor": by_instructor.items(),
         "has_slots": bool(by_day),
-        "outcomes": outcomes.aggregate(
-            completed=Count("pk", filter=Q(completed_at__isnull=False)),
-            no_show=Count("pk", filter=Q(attendance=Booking.Attendance.NO_SHOW, status=Booking.Status.CONFIRMED)),
-            cancelled=Count("pk", filter=Q(status=Booking.Status.CANCELLED)),
-        ),
     }
+    if include_outcomes:
+        data["outcomes"] = lesson_outcomes(start, end, instructor)
+    return data
 
 
 def count_axis(peak):
@@ -147,9 +155,10 @@ def build_chart(kind, data):
     rows = []
     if kind == "outcomes":
         caption = "Количество отмеченных результатов за период по дате исходного занятия."
-        for key, label in (("completed", "Проведено"), ("no_show", "Неявки"), ("cancelled", "Отменено")):
-            count = data["outcomes"][key]
-            rows.append((label, count, str(count)))
+        if any(data["outcomes"].values()):
+            for key, label in (("completed", "Проведено"), ("no_show", "Неявки"), ("cancelled", "Отменено")):
+                count = data["outcomes"][key]
+                rows.append((label, count, str(count)))
     else:
         caption = "Доля подтверждённых броней среди открытых слотов. Рядом с процентом указаны занятые и открытые слоты."
         for person, figures in data["by_instructor"]:
@@ -173,13 +182,21 @@ def period_parameters(query):
 
 
 @never_cache
-@administrator_required
+@role_required(Account.Role.ADMIN, Account.Role.MANAGER)
 @require_GET
 def report(request):
-    form = ReportFilters(period_parameters(request.GET))
-    context = {"form": form}
+    params = period_parameters(request.GET)
+    is_admin = request.user.role == Account.Role.ADMIN
+    if is_admin and params["chart"] == "outcomes":
+        raise PermissionDenied
+    form = ReportFilters(params)
+    if is_admin:
+        form.fields["chart"].choices = [(key, title) for key, title in CHART_TITLES.items() if key != "outcomes"]
+    context = {"form": form, "can_open_schedule": is_admin}
     if form.is_valid():
         filters = form.cleaned_data
-        data = build_report(filters["start"], filters["end"], filters["instructor"], timezone.now())
-        context.update(data, chart=build_chart(filters["chart"], data), selected=filters["instructor"])
+        kind = filters["chart"]
+        data = build_report(filters["start"], filters["end"], filters["instructor"], timezone.now(),
+                            include_outcomes=(kind == "outcomes"))
+        context.update(data, chart=build_chart(kind, data), selected=filters["instructor"])
     return render(request, "crm/analytics.html", context)

@@ -15,6 +15,7 @@ class AnalyticsTests(TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.admin = Account.objects.create(full_name="Соколова Анна", role="admin", phone="+79000000011")
+        cls.manager = Account.objects.create(full_name="Морозова Елена", role=Account.Role.MANAGER, phone="+79000000013")
         cls.customer = Account.objects.create(full_name="Волкова Мария", role="client", phone="+79000000012")
         cls.card = Client.objects.create(full_name=cls.customer.full_name, phone=cls.customer.phone, account=cls.customer)
         cls.first = Instructor.objects.create(full_name="Орлов Илья")
@@ -74,11 +75,13 @@ class AnalyticsTests(TestCase):
             free = self.client.get(url, {**filtered, "chart": "free"})
             self.assertEqual([(label, value) for label, value, _ in free.context["chart"]["rows"]],
                              [("05.02.2031", 1)])
+            self.client.force_login(self.manager)
             outcomes = self.client.get(url, {**params, "chart": "outcomes"})
             self.assertEqual(outcomes.context["chart"]["rows"],
                              [("Проведено", 0, "0"), ("Неявки", 0, "0"), ("Отменено", 1, "1")])
             outcomes = self.client.get(url, {**filtered, "chart": "outcomes"})
-            self.assertTrue(all(value == 0 for _, value, _ in outcomes.context["chart"]["rows"]))
+            self.assertEqual(outcomes.context["chart"]["rows"], [])
+            self.assertContains(outcomes, "нет отмеченных результатов")
 
     def test_daily_charts_count_slots_and_keep_empty_calendar_days_on_the_x_axis(self):
         self.book(self.slot(11))

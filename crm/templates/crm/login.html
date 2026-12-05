@@ -5,7 +5,7 @@
 <section class="surface access-card" aria-labelledby="sign-in-title">
     {% include 'crm/profile_art.html' %}
     <div class="login-panel">
-        <h1 id="sign-in-title">{% if login_role == 'instructor' %}Вход для инструктора{% elif login_role == 'admin' %}Вход для администратора{% elif login_role == 'client' %}Вход для клиента{% else %}Вход в CRM{% endif %}</h1>
+        <h1 id="sign-in-title">{% if login_role == 'instructor' %}Вход для инструктора{% elif login_role == 'admin' %}Вход для администратора{% elif login_role == 'manager' %}Вход для управляющего{% else %}Вход для клиента{% endif %}</h1>
         <p class="muted">Укажите фамилию, имя и телефон учётной записи.</p>
         <nav class="login-roles" aria-label="Роль для входа">
             {% for role_value, role_label in roles %}

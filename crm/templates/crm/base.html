@@ -21,13 +21,19 @@
             <span class="brand-mark">{% include 'crm/icon.html' with name='tube' only %}</span>
             <span class="brand-text"><strong>Елагино</strong><small>CRM тюбинг-парка</small></span>
         </a>
-        {% if user.role == 'admin' %}
+        {% if user.role == 'admin' or user.role == 'manager' %}
             <nav aria-label="Основная навигация">
+                {% if user.role == 'admin' %}
                 <a href="{% url 'schedule' %}" {% block schedule_nav %}{% endblock %}>Расписание</a>
                 <a href="{% url 'clients' %}" {% block clients_nav %}{% endblock %}>Клиенты</a>
+                {% endif %}
                 <a href="{% url 'analytics' %}" {% block analytics_nav %}{% endblock %}>Аналитика</a>
+                {% if user.role == 'manager' %}
+                <a href="{% url 'staff_access' %}" {% block staff_nav %}{% endblock %}>Доступ сотрудников</a>
+                {% else %}
                 <a href="{% url 'users' %}" {% block users_nav %}{% endblock %}>Пользователи</a>
                 <a href="{% url 'admin_instructor_requests' %}" {% block admin_requests_nav %}{% endblock %}>Запросы инструкторов</a>
+                {% endif %}
             </nav>
         {% elif user.role == 'instructor' %}
             <nav aria-label="Основная навигация">

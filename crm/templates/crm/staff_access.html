@@ -1,0 +1,28 @@
+{% extends 'crm/base.html' %}
+{% load identity %}
+{% block title %}Доступ сотрудников{% endblock %}
+{% block staff_nav %}aria-current="page"{% endblock %}
+{% block content %}
+<div class="page-head"><h1>Доступ сотрудников</h1></div>
+<section class="surface table-scroll">
+    <table class="responsive-table" aria-label="Сотрудники и их доступ в CRM">
+        <thead><tr><th scope="col">Фамилия и имя</th><th scope="col">Роль</th><th scope="col">Вход</th></tr></thead>
+        <tbody>
+            {% for account in staff %}
+                <tr>
+                    <td data-label="Фамилия и имя"><strong>{{ account.full_name|person_name }}</strong></td>
+                    <td data-label="Роль">{{ account.get_role_display }}</td>
+                    <td data-label="Вход"><span class="status {% if account.is_active %}available{% else %}unavailable{% endif %}">{% if account.is_active %}Разрешён{% else %}Отключён{% endif %}</span></td>
+                </tr>
+            {% endfor %}
+            {% for name in unlinked %}
+                <tr>
+                    <td data-label="Фамилия и имя"><strong>{{ name|person_name }}</strong></td>
+                    <td data-label="Роль">Инструктор</td>
+                    <td data-label="Вход">Учётная запись не создана</td>
+                </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</section>
+{% endblock %}

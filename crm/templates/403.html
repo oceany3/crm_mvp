@@ -3,5 +3,5 @@
 {% block content %}
 <div class="page-head"><h1>Доступ ограничен</h1></div>
 <p>У вашей учётной записи нет доступа к этому разделу.</p>
-<a href="{% url 'home' %}">{% if user.is_authenticated %}Открыть моё расписание{% else %}Ко входу в CRM{% endif %}</a>
+<a href="{% url 'home' %}">{% if user.role == 'manager' %}Открыть аналитику{% elif user.is_authenticated %}Открыть моё расписание{% else %}Ко входу в CRM{% endif %}</a>
 {% endblock %}

@@ -28,7 +28,9 @@ def create_account(full_name, phone, role, *, self_registration=False):
 
 
 def link_profile(account):
-    model = PROFILE_MODELS[account.role]
+    model = PROFILE_MODELS.get(account.role)
+    if model is None:
+        return
     profile, _ = model.objects.get_or_create(
         phone=account.phone, defaults={"full_name": account.full_name, "account": account},
     )

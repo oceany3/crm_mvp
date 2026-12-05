@@ -6,9 +6,20 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_http_methods
 
 from .accounts import create_account, link_profile
-from .auth import administrator_required
+from .auth import administrator_required, role_required
 from .forms import AccountAccessForm, AccountForm
 from .models import Account, Instructor
+
+
+@never_cache
+@role_required(Account.Role.MANAGER)
+@require_GET
+def staff_access(request):
+    staff = Account.objects.filter(
+        role__in=(Account.Role.ADMIN, Account.Role.INSTRUCTOR, Account.Role.MANAGER),
+    ).only("full_name", "role", "is_active").order_by("full_name", "pk")
+    unlinked = Instructor.objects.filter(account=None).order_by("full_name").values_list("full_name", flat=True)
+    return render(request, "crm/staff_access.html", {"staff": staff, "unlinked": unlinked})
 
 
 @never_cache

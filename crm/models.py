@@ -18,6 +18,7 @@ def clean_name(value):
 class Account(AbstractBaseUser):
     class Role(models.TextChoices):
         ADMIN = "admin", "Администратор"
+        MANAGER = "manager", "Управляющий"
         INSTRUCTOR = "instructor", "Инструктор"
         CLIENT = "client", "Клиент"
 

@@ -29,6 +29,8 @@
                     </li>
                 {% endfor %}
             </ul>
+        {% elif chart.kind == 'outcomes' %}
+            <p class="report-empty">За выбранный период нет отмеченных результатов занятий.</p>
         {% else %}
             <p class="report-empty">В выбранном периоде нет слотов для построения графика.</p>
         {% endif %}
@@ -50,7 +52,10 @@
                         <td data-label="Загрузка">{% if figures.capacity %}{{ figures.load }}%{% else %}—{% endif %}</td>
                         <td data-label="Открыто">{{ figures.capacity }}</td><td data-label="Занято">{{ figures.booked }}</td>
                         <td data-label="В резерве">{{ figures.held }}</td><td data-label="Можно записать">{{ figures.free }}</td>
-                        <td data-label="Ближайший слот">{% with slot=figures.next_free %}{% if slot %}<a href="{% url 'schedule' %}?day={{ slot.starts_at|date:'Y-m-d' }}&amp;instructor={{ person.pk }}">{{ slot.starts_at|date:'d.m.Y, H:i' }}</a>{% else %}—{% endif %}{% endwith %}</td>
+                        <td data-label="Ближайший слот">{% with slot=figures.next_free %}
+                            {% if slot and can_open_schedule %}<a href="{% url 'schedule' %}?day={{ slot.starts_at|date:'Y-m-d' }}&amp;instructor={{ person.pk }}">{{ slot.starts_at|date:'d.m.Y, H:i' }}</a>
+                            {% elif slot %}{{ slot.starts_at|date:'d.m.Y, H:i' }}{% else %}—{% endif %}
+                        {% endwith %}</td>
                     </tr>
                 {% endfor %}</tbody>
             </table></div>
@@ -58,7 +63,8 @@
                 <div class="table-scroll"><table class="responsive-table report-table" role="table">
                     <thead><tr><th scope="col">Дата</th><th scope="col">Загрузка</th><th scope="col">Открыто</th><th scope="col">Занято</th><th scope="col">В резерве</th><th scope="col">Можно записать</th><th scope="col">Закрыто</th></tr></thead>
                     <tbody>{% for day, figures in by_day %}<tr>
-                        <td data-label="Дата"><a href="{% url 'schedule' %}?day={{ day|date:'Y-m-d' }}{% if selected %}&amp;instructor={{ selected.pk }}{% endif %}">{{ day|date:'d.m.Y' }}</a></td>
+                        <td data-label="Дата">{% if can_open_schedule %}<a href="{% url 'schedule' %}?day={{ day|date:'Y-m-d' }}{% if selected %}&amp;instructor={{ selected.pk }}{% endif %}">{{ day|date:'d.m.Y' }}</a>
+                            {% else %}{{ day|date:'d.m.Y' }}{% endif %}</td>
                         <td data-label="Загрузка">{% if figures.capacity %}{{ figures.load }}%{% else %}—{% endif %}</td>
                         <td data-label="Открыто">{{ figures.capacity }}</td><td data-label="Занято">{{ figures.booked }}</td>
                         <td data-label="В резерве">{{ figures.held }}</td><td data-label="Можно записать">{{ figures.free }}</td><td data-label="Закрыто">{{ figures.blocked }}</td>

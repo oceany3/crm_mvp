@@ -121,7 +121,7 @@ class CalendarForm(forms.Form):
             self.fields.pop("instructor")
 
 
-MANAGED_ROLES = [(role.value, role.label) for role in (Account.Role.INSTRUCTOR, Account.Role.CLIENT)]
+MANAGED_ROLES = [(role.value, role.label) for role in (Account.Role.INSTRUCTOR, Account.Role.CLIENT, Account.Role.MANAGER)]
 
 
 class AccountForm(RegistrationForm):

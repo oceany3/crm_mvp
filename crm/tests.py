@@ -145,14 +145,15 @@ class PhoneBookingTests(TestCase):
 class DemoDataTests(TestCase):
     def test_repeated_seed_keeps_edits_and_bookings(self):
         call_command("seed_demo", stdout=StringIO())
-        client = Client.objects.get()
+        client = Client.objects.get(phone="+70000000002")
         client.full_name = "Изменённое имя"
         client.phone = "+70000000899"
         client.save()
-        booking = Booking.objects.create(
-            client=client, slot=Slot.objects.first(), created_by=Account.objects.get(role=Account.Role.ADMIN),
-        )
+        seeded_ids = set(Booking.objects.values_list("pk", flat=True))
         instructor = Instructor.objects.get(phone="+70000000005")
+        booking = Booking.objects.create(
+            client=client, slot=Slot.objects.filter(instructor=instructor).earliest("starts_at"), created_by=Account.objects.get(role=Account.Role.ADMIN),
+        )
         self.assertEqual(instructor.account.role, Account.Role.INSTRUCTOR)
         self.assertEqual(instructor.phone, instructor.account.phone)
         Account.objects.filter(pk=instructor.account_id).update(is_active=False)
@@ -162,9 +163,9 @@ class DemoDataTests(TestCase):
         client.refresh_from_db()
         self.assertEqual(client.full_name, "Изменённое имя")
         self.assertEqual(client.phone, "+70000000899")
-        self.assertEqual(Client.objects.count(), 1)
+        self.assertEqual(Client.objects.count(), 2)
         self.assertEqual(Slot.objects.count(), len(demo_data.SLOTS))
-        self.assertEqual(Booking.objects.get().pk, booking.pk)
+        self.assertSetEqual(set(Booking.objects.values_list("pk", flat=True)), seeded_ids | {booking.pk})
         self.assertEqual(Account.objects.filter(role=Account.Role.INSTRUCTOR).count(), 1 + len(demo_data.EXTRA_INSTRUCTORS))
         self.assertFalse(Account.objects.get(pk=instructor.account_id).is_active)
 

@@ -24,6 +24,7 @@ urlpatterns = [
     path("instructor-requests/", instructor_views.admin_instructor_requests, name="admin_instructor_requests"),
     path("instructor-requests/<int:request_id>/", instructor_views.admin_review_instructor_request, name="admin_review_instructor_request"),
     path("users/", user_views.users, name="users"),
+    path("staff-access/", user_views.staff_access, name="staff_access"),
     path("users/new/", user_views.new_user, name="new_user"),
     path("users/<uuid:account_id>/access/", user_views.edit_user_access, name="edit_user_access"),
     path("portal/", booking_views.portal, name="portal"),

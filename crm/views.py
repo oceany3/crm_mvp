@@ -26,6 +26,7 @@ from .slot_editing import require_editable_slot, save_slot_form, slot_initial
 
 WORKSPACES = {
     Account.Role.CLIENT: "portal_calendar", Account.Role.ADMIN: "schedule", Account.Role.INSTRUCTOR: "my_schedule",
+    Account.Role.MANAGER: "analytics",
 }
 
 
